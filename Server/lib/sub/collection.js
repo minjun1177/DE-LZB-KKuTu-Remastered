@@ -223,10 +223,21 @@ exports.Agent = function(type, origin){
 	this.RedisTable = function(key){
 		var my = this;
 		
+		// A Redis failure must not stop a game, so it is logged and treated as "no data".
+		function run(command, onDone){
+			command.then(onDone, function(err){
+				JLog.error("Error from Redis: " + err);
+				onDone(null);
+			});
+		}
+		// Scores have always been sent to the client as strings.
+		function toList(items, rank){
+			return items.map(function(item){ return { id: item.value, rank: rank++, score: String(item.score) }; });
+		}
 		my.putGlobal = function(id, score){
 			var R = new Lizard.Tail();
 			
-			origin.zadd([ key, score, id ], function(err, res){
+			run(origin.zAdd(key, { score: score, value: id }), function(){
 				R.go(id);
 			});
 			return R;
@@ -234,7 +245,7 @@ exports.Agent = function(type, origin){
 		my.getGlobal = function(id){
 			var R = new Lizard.Tail();
 			
-			origin.zrevrank([ key, id ], function(err, res){
+			run(origin.zRevRank(key, id), function(res){
 				R.go(res);
 			});
 			return R;
@@ -242,39 +253,20 @@ exports.Agent = function(type, origin){
 		my.getPage = function(pg, lpp){
 			var R = new Lizard.Tail();
 			
-			origin.zrevrange([ key, pg * lpp, (pg + 1) * lpp - 1, "WITHSCORES" ], function(err, res){
-				var A = [];
-				var rank = pg * lpp;
-				var i, len;
-				
-				if(err || !res) return R.go({ page: pg, data: [] });
-				len = res.length;
-				
-				for(i=0; i<len; i += 2){
-					A.push({ id: res[i], rank: rank++, score: res[i+1] });
-				}
-				R.go({ page: pg, data: A });
+			run(origin.zRangeWithScores(key, pg * lpp, (pg + 1) * lpp - 1, { REV: true }), function(res){
+				R.go({ page: pg, data: toList(res || [], pg * lpp) });
 			});
 			return R;
 		};
 		my.getSurround = function(id, rv){
 			var R = new Lizard.Tail();
-			var i;
 			
 			rv = rv || 8;
-			origin.zrevrank([ key, id ], function(err, res){
-				var range = [ Math.max(0, (Number(res) || 0) - Math.round(rv / 2 + 1)), 0 ];
+			run(origin.zRevRank(key, id), function(res){
+				var from = Math.max(0, (Number(res) || 0) - Math.round(rv / 2 + 1));
 				
-				range[1] = range[0] + rv - 1;
-				origin.zrevrange([ key, range[0], range[1], "WITHSCORES" ], function(err, res){
-					if(!res) return R.go({ target: id, data: [] });
-					
-					var A = [], len = res.length;
-					
-					for(i=0; i<len; i += 2){
-						A.push({ id: res[i], rank: range[0]++, score: res[i+1] });
-					}
-					R.go({ target: id, data: A });
+				run(origin.zRangeWithScores(key, from, from + rv - 1, { REV: true }), function(res){
+					R.go({ target: id, data: toList(res || [], from) });
 				});
 			});
 			return R;

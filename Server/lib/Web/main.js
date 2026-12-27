@@ -24,9 +24,7 @@
 var WS		 = require("ws");
 var Express	 = require("express");
 var Exession = require("express-session");
-var Redission= require("connect-redis")(Exession);
 var Redis	 = require("redis");
-var Parser	 = require("body-parser");
 var Crypto	 = require("crypto");
 var Server	 = Express();
 var DB		 = require("./db");
@@ -60,7 +58,7 @@ WebInit.MOBILE_AVAILABLE = [
 const PUBLIC_SESSION_SECRETS = [ "kkutu", "Your long random session secret Here", "kkutu-test-session-secret-change-me" ];
 const SESSION_SECRET_KEY = "KKuTu_SessionSecret";
 const GAME_RECONNECT_DELAY = 5000;
-var RedisClient = Redis.createClient(process.env.REDIS_URL);
+var RedisClient = Redis.createClient({ url: process.env.REDIS_URL });
 var session;
 var pending = 2; // Accept connections only after both the session secret and DB are ready.
 
@@ -69,17 +67,28 @@ require("../sub/checkpub");
 JLog.info("<< KKuTu Web >>");
 Server.set('views', __dirname + "/views");
 Server.set('view engine', "pug");
+// Express 5 no longer parses nested parameters by default.
+Server.set('query parser', "extended");
 // Behind a local reverse proxy (e.g., nginx), trust X-Forwarded-* headers from loopback.
 // This prevents https redirect loops and restores correct client IP/protocol.
 Server.set('trust proxy', 'loopback');
 Server.use(Express.static(__dirname + "/public"));
-Server.use(Parser.urlencoded({ extended: true }));
+Server.use(Express.urlencoded({ extended: true }));
+Server.use(function(req, res, next){
+	// Express 5 leaves the body undefined when there is nothing to parse.
+	if(!req.body) req.body = {};
+	next();
+});
 Server.use(function(req, res, next){
 	session(req, res, next);
 });
-getSessionSecret(function(secret){
+RedisClient.on('error', function(err){
+	JLog.error("Error from Redis: " + err);
+});
+RedisClient.connect().then(getSessionSecret).then(async function(secret){
+	const { RedisStore } = await import("connect-redis");
 	session = Exession({
-		store: new Redission({
+		store: new RedisStore({
 			client: RedisClient,
 			ttl: 3600 * 12
 		}),
@@ -144,21 +153,21 @@ DB.ready = function(){
 };
 // Session cookie signing key. Uses KKT_SESSION_SECRET or global.json's SESSION_SECRET.
 // If unset, generates a random secret in Redis so all web workers share it and logins persist across restarts.
-function getSessionSecret(callback){
+async function getSessionSecret(){
 	var secret = process.env['KKT_SESSION_SECRET'] || GLOBAL.SESSION_SECRET;
 
-	if(secret && !PUBLIC_SESSION_SECRETS.includes(secret)) return callback(secret);
+	if(secret && !PUBLIC_SESSION_SECRETS.includes(secret)) return secret;
 	JLog.warn("SESSION_SECRET is not set. Using a random secret kept in Redis.");
 	// Use SETNX followed by GET so that even if multiple workers start concurrently, only the first generated value is used.
-	RedisClient.setnx(SESSION_SECRET_KEY, Crypto.randomBytes(48).toString('hex'), function(){
-		RedisClient.get(SESSION_SECRET_KEY, function(err, saved){
-			if(err || !saved){
-				JLog.error("Failed to load the session secret from Redis: " + err);
-				return process.exit(1);
-			}
-			callback(saved);
-		});
-	});
+	try{
+		await RedisClient.setNX(SESSION_SECRET_KEY, Crypto.randomBytes(48).toString('hex'));
+		secret = await RedisClient.get(SESSION_SECRET_KEY);
+		if(!secret) throw new Error("The secret is empty.");
+	}catch(err){
+		JLog.error("Failed to load the session secret from Redis: " + err);
+		return process.exit(1);
+	}
+	return secret;
 }
 function listen(){
 	if(--pending) return;

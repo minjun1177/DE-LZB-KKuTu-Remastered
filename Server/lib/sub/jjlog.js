@@ -18,7 +18,7 @@
 
 // 모듈 호출
 
-var colors = require('colors');
+const { styleText } = require('util');
 // Discord Webhook [S]
 var GLOBAL = require('./global.json');
 const { WebhookClient, EmbedBuilder } = require('discord.js');
@@ -79,22 +79,22 @@ exports.log = function(text){
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Log", text, 0x00AE86);
 };
 exports.info = function(text){
-	callLog(text.cyan);
+	callLog(styleText('cyan', String(text)));
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Info", text, 0x007BFF);
 };
 exports.success = function(text){
-	callLog(text.green);
+	callLog(styleText('green', String(text)));
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Success", text, 0x28A745);
 };
 exports.alert = function(text){
-	callLog(text.yellow);
+	callLog(styleText('yellow', String(text)));
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Alert", text, 0xFFFF00);
 };
 exports.warn = function(text){
-	callLog(text.black.bgYellow);
+	callLog(styleText([ 'black', 'bgYellow' ], String(text)));
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Warning", text, 0xFFFF00);
 };
 exports.error = function(text){
-	callLog(text.bgRed);
+	callLog(styleText('bgRed', String(text)));
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Error", text, 0xFF0000);
 };

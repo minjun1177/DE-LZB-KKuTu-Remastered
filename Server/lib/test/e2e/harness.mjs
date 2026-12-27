@@ -11,7 +11,7 @@ import path from 'node:path';
 
 const DEFAULT_LIB_DIR = path.resolve(import.meta.dirname, '../..');
 const SCHEMA_PATH = path.join(import.meta.dirname, 'schema.sql');
-const START_TIMEOUT = 30000;
+const START_TIMEOUT = 15000;
 export const ADMIN_PASSWORD = 'e2e-admin-password';
 
 function findPostgresBin(){
@@ -97,6 +97,10 @@ export async function startStack({ libDir = process.env.KKUTU_LIB_DIR || DEFAULT
 		const result = execFileSync(path.join(pgBin, 'psql'), [ '-h', '127.0.0.1', '-p', pgPort, '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt', '-c', text ], { encoding: 'utf8' });
 		return result.trim();
 	};
+	// Fails at once when a cluster worker crashes instead of waiting for the timeout.
+	function assertAlive(name){
+		if(/\bdied$/m.test(output[name].replace(/\x1b\[\d+m/g, ''))) throw new Error(`The ${name} server crashed\n${output[name]}`);
+	}
 	function launch(name, command, args, env = {}){
 		const child = spawn(command, args, { cwd: path.join(root, 'Server'), env: { ...process.env, NODE_OPTIONS: '', ...env }, stdio: [ 'ignore', 'pipe', 'pipe' ] });
 		child.stdout.on('data', (data) => { output[name] += data; });
@@ -172,9 +176,9 @@ export async function startStack({ libDir = process.env.KKUTU_LIB_DIR || DEFAULT
 		await until(() => isListening(redisPort), 'Redis');
 		const env = { REDIS_URL: `redis://127.0.0.1:${redisPort}` };
 		launch('game', process.execPath, [ 'lib/Game/cluster.js', '0', '1' ], env);
-		await until(async () => await isListening(lobbyPort) && await isListening(roomPort), () => `the game server\n${output.game}`);
+		await until(async () => assertAlive('game') || (await isListening(lobbyPort) && await isListening(roomPort)), () => `the game server\n${output.game}`);
 		launch('web', process.execPath, [ 'lib/Web/cluster.js', '1' ], env);
-		await until(() => isListening(webPort), () => `the web server\n${output.web}`);
+		await until(() => assertAlive('web') || isListening(webPort), () => `the web server\n${output.web}`);
 	}catch(error){
 		await stop();
 		throw error;

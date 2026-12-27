@@ -24,24 +24,33 @@ const config = require('../../sub/auth.json');
 const path = require('path')
 const isInternalIp = require('../../sub/webinit').isInternalIp;
 
+// Called by the strategies once the provider has identified the user.
 function process(req, accessToken, MainDB, $p, done) {
     $p.token = accessToken;
     $p.sid = req.session.id;
 
-    const now = Date.now();
-    req.session.admin = GLOBAL.ADMIN.includes($p.id);
-    req.session.authType = $p.authType;
-    
     MainDB.users.findOne([ '_id', $p.id ]).on(($body) => {
 		$p.nickname = $p.title = $p.name = ($body && $body.nickname) ? $body.nickname : $p.title || $p.name;
-		req.session.profile = $p;
-        MainDB.users.update([ '_id', $p.id ]).set([ 'lastLogin', now ]).on();
-		// 세션이 DB에 저장된 뒤에 로그인을 끝내야 "/"로 돌아갔을 때 로그아웃 상태로 보이지 않는다.
-		MainDB.session.upsert([ '_id', req.session.id ]).set({
-			'profile': $p,
-			'createdAt': now
-		}).on(() => done(null, $p), null, (err) => done(err || new Error("Failed to save the session")));
+		done(null, $p);
     }, null, (err) => done(err || new Error("Failed to load the user")));
+}
+// Passport issues a new session id while logging in, so the profile is stored after that.
+function finishLogin(req, res, next) {
+	const $p = req.user;
+	const previousId = $p.sid;
+	const now = Date.now();
+
+	$p.sid = req.session.id;
+	req.session.admin = GLOBAL.ADMIN.includes($p.id);
+	req.session.authType = $p.authType;
+	req.session.profile = $p;
+	MainDB.users.update([ '_id', $p.id ]).set([ 'lastLogin', now ]).on();
+	MainDB.session.remove([ '_id', previousId ]).on();
+	// 세션이 DB에 저장된 뒤에 로그인을 끝내야 "/"로 돌아갔을 때 로그아웃 상태로 보이지 않는다.
+	MainDB.session.upsert([ '_id', $p.sid ]).set({
+		'profile': $p,
+		'createdAt': now
+	}).on(() => res.redirect('/'), null, (err) => next(err || new Error("Failed to save the session")));
 }
 
 exports.run = (Server, page) => {
@@ -63,9 +72,9 @@ exports.run = (Server, page) => {
 			let auth = require(path.resolve(__dirname, '..', 'auth', 'auth_' + i + '.js'))
 			Server.get('/login/' + auth.config.vendor, passport.authenticate(auth.config.vendor))
 			Server.get('/login/' + auth.config.vendor + '/callback', passport.authenticate(auth.config.vendor, {
-				successRedirect: '/',
-				failureRedirect: '/loginfail'
-			}))
+				failureRedirect: '/loginfail',
+				keepSessionInfo: true
+			}), finishLogin)
 			passport.use(new auth.config.strategy(auth.strategyConfig, auth.strategy(process, MainDB)));
 			strategyList[auth.config.vendor] = {
 				vendor: auth.config.vendor,

@@ -25,7 +25,7 @@ var Collection = require("../sub/collection");
 var Pub = require("../sub/checkpub");
 
 Pub.ready = function(isPub){
-	var Redis	 = require("redis").createClient(process.env.REDIS_URL);
+	var Redis	 = require("redis").createClient({ url: process.env.REDIS_URL });
     var Pg = new PgPool({
         user: GLOBAL.PG_USER,
         password: GLOBAL.PG_PASSWORD,
@@ -36,10 +36,7 @@ Pub.ready = function(isPub){
         max: 1,
         idleTimeoutMillis: 0
     });
-	var pgStarted = false;
-	
 	// Redis is required (also serves as the web server session store). The client auto-retries until connected before startup.
-	Redis.on('connect', connectPg);
 	Redis.on('error', function(err){
 		JLog.error("Error from Redis: " + err);
 	});
@@ -47,12 +44,8 @@ Pub.ready = function(isPub){
 	Pg.on('error', function(err){
 		JLog.error("Error from PostgreSQL: " + err);
 	});
-	function connectPg(){
-		// Initialize only once because 'connect' fires on every reconnection (calling ready twice crashes the server due to port conflicts).
-		if(pgStarted) return;
-		pgStarted = true;
-		tryPg();
-	}
+	// Resolves once, after the first successful connection.
+	Redis.connect().then(tryPg);
 	function tryPg(){
 		Pg.query("SELECT 1", function(err){
 			if(err){
