@@ -295,7 +295,12 @@ KKuTu.Client = function(socket, profile, sid){
 		}
 		if(Cluster.isWorker) process.send({ type: "tail-report", id: my.id, chan: channel, place: my.place, msg: data.error ? msg : data });
 		
-		KKuTu.onClientMessage(my, data);
+		// An uncaught error ends the room server and every room on it, so one bad message must not cause it.
+		try{
+			KKuTu.onClientMessage(my, data);
+		}catch(err){
+			JLog.error(`Error on the message '${data.type}' from #${my.id}: ${err.stack}`);
+		}
 	});
 	my.drawingCanvas = function(msg) {
 		const $room = ROOM[my.place];
@@ -1144,8 +1149,8 @@ KKuTu.Room = function(room, channel){
 		};
 		if(phase == 'start'){
 			if(!payload.points.length) return;
-			payload.color = (`${msg.color || '#000000'}`).slice(0, 24);
-			payload.width = Math.max(1, Math.min(60, Number(msg.width) || 1));
+			payload.color = (typeof msg.color == 'string' && msg.color) ? msg.color.slice(0, 24) : "#000000";
+			payload.width = Number.isFinite(msg.width) ? Math.max(1, Math.min(60, msg.width)) : 1;
 		}
 
 		for(const i in DIC){

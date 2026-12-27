@@ -199,7 +199,7 @@ KKuTu.onClientMessage = function($c, msg){
 			break;
 		case 'talk':
 			if(!msg.value) return;
-			if(!msg.value.substr) return;
+			if(typeof msg.value !== 'string') return;
 			if(!GUEST_PERMISSION.talk) if($c.guest){
 				$c.send('error', { code: 401 });
 				return;
@@ -255,7 +255,7 @@ KKuTu.onClientMessage = function($c, msg){
 			msg.time = Number(msg.time);
 			
 			if(isNaN(msg.limit)) stable = false;
-			if(isNaN(msg.mode)) stable = false;
+			if(!Number.isInteger(msg.mode)) stable = false;
 			if(isNaN(msg.round)) stable = false;
 			if(isNaN(msg.time)) stable = false;
 			

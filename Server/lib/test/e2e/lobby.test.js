@@ -62,7 +62,8 @@ test('malformed input does not disturb the servers', async () => {
 	const player = await connect(stack);
 	await player.createRoom();
 	for(const socket of [ player.lobby, player.room ]){
-		for(const text of [ '', '{', 'null', '[]', '1', '{"type":null}', '{"type":"talk","value":{}}', '{"type":"enter","id":{}}', '{"type":"setRoom","opts":null}', '{"type":"kick"}', '{"type":"invite","target":null}', '{"type":"constructor"}' ]) socket.sendRaw(text);
+		for(const text of [ '', '{', 'null', '[]', '1', '{"type":null}', '{"type":"talk","value":{}}', '{"type":"enter","id":{}}', '{"type":"setRoom","opts":null}', '{"type":"kick"}', '{"type":"invite","target":null}', '{"type":"constructor"}',
+			'{"type":"talk","value":{"substr":1}}', '{"type":"setRoom","title":"a","limit":4,"round":1,"time":10,"mode":1.5,"opts":{}}' ]) socket.sendRaw(text);
 	}
 	await sleep(300);
 	const other = await connect(stack);

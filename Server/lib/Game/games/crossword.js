@@ -177,6 +177,8 @@ function checkAnswer(client, text, data, play){
 
 	if(!my.game.answers || !my.game.mdb) return;
 	if(data && play){
+		// [ board, x, y, direction ], as the client sent it
+		if(!Array.isArray(data) || data.length != 4 || !data.every((v) => typeof v == 'number' || typeof v == 'string')) return;
 		let key = `${data[0]},${data[1]},${data[2]},${data[3]}`;
 		const obj = my.game.answers[key];
 		const mbjs = my.game.mdb[data[0]];

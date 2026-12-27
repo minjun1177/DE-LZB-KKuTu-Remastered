@@ -1,7 +1,7 @@
 // Rooms and games between players end to end. Run: npm run test:e2e
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { connect, startStack, until } from './harness.js';
+import { connect, sleep, startStack, until } from './harness.js';
 
 const MODES = [ 'EKT', 'ESH', 'KKT', 'KSH', 'CSQ', 'KCW', 'KTY', 'ETY', 'KAP', 'HUN', 'KDA', 'EDA', 'KSS', 'ESS', 'KDG', 'EDG' ];
 const mode = (code) => MODES.indexOf(code);
@@ -75,10 +75,25 @@ test('drawing strokes reach the other players', async () => {
 	await viewer.waitFor('drawStroke', ({ phase }) => phase == 'end');
 	const drawn = viewer.messages.filter(({ type, phase }) => type == 'drawStroke' && phase != 'start');
 	assert.deepEqual(drawn.flatMap(({ points }) => points), [ ...line, [ 5, 6 ] ]);
+	painter.room.send('drawingStroke', { phase: 'start', points: [ [ 1, 2 ] ], color: { toString: 1 }, width: { valueOf: 1, toString: 1 } });
+	const repaired = await viewer.waitFor('drawStroke', ({ phase, color }) => phase == 'start' && color != '#123456');
+	assert.deepEqual([ repaired.color, repaired.width ], [ '#000000', 1 ]);
 	painter.room.send('drawingCanvas', { diffed: false, data: 'abc' });
 	assert.deepEqual((({ diffed, data }) => ({ diffed, data }))(await viewer.waitFor('drawCanvas')), { diffed: false, data: 'abc' });
 	painter.room.send('drawingCanvas', { diffed: true, data: 'broken' });
 	await viewer.waitFor('diffNotValid');
 	await alice.close();
 	await bob.close();
+});
+test('a malformed crossword answer does not stop the room server', async () => {
+	const player = await connect(stack);
+	await player.createRoom({ mode: mode('KCW') });
+	player.room.send('practice', { level: -1 });
+	await player.waitFor('turnStart');
+	player.room.send('talk', { relay: true, value: '없는말', data: { 0: { toString: 1 } } });
+	player.room.send('talk', { relay: true, value: '없는말', data: [ 0, 0, 0, 0 ] });
+	await sleep(300);
+	assert.equal(stack.errorLog(), '');
+	assert.ok(!player.messages.some(({ type }) => type == 'dying'));
+	await player.close();
 });
