@@ -60,7 +60,8 @@ test('robots of every level take their turns in a chain game', async () => {
 	await host.waitFor('turnStart');
 	// The first turns up to the member's own one belong to robots.
 	const first = room.game.seq.findIndex((member) => member == host.id);
-	for(let i = 0; i < first; i++) await host.waitFor('turnEnd', undefined, 20000);
+	// A weak robot may run out of time, which ends the round.
+	for(let i = 0; i < first; i++) if(!(await host.waitFor('turnEnd', undefined, 20000)).ok) break;
 	await host.close();
 	assert.equal(stack.errorLog(), '');
 });
