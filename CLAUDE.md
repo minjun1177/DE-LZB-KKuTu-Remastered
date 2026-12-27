@@ -59,6 +59,8 @@ Two independent programs share PostgreSQL, Redis, `const.js` and `sub/`:
 
 **Promises nobody awaits.** An unhandled rejection reaches the `uncaughtException` handler, and a room worker exits 10 seconds later, closing every room on its channel. Wrap work started from timers and messages in `background()` from `sub/collection.js`: it ignores `DatabaseError` but lets real bugs surface. `Room.route()` already does this for the rule functions.
 
+**Saving progress.** The web server changes money, items and enhancements while the same player is in a room, so a process never stores its copy of an account as a whole. `flush()` in `Game/kkutu.js` merges only what changed since the last load (`Game/progress.js`). Web routes that read, compute and store run inside `UserLock.exclusive()`.
+
 **Mutable modules.** `Web/db.js` and `Game/kkutu.js` export one object by default because other modules assign to it (`DB.ready`, `KKuTu.onClientMessage`). Everything else uses named exports, usually imported as a namespace (`import * as Const`).
 
 ## Changing things that span several files

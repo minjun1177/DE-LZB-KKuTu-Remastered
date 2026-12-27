@@ -701,7 +701,7 @@ function processClientRequest($c, msg) {
 			if (!$c.friends) return;
 			if (!$c.friends[msg.id]) return;
 			$c.friends[msg.id] = String(msg.memo || "").slice(0, 50);
-			$c.flush(false, false, true);
+			$c.saveFriends();
 			$c.send('friendEdit', {friends: $c.friends});
 			break;
 		case 'friendRemove':

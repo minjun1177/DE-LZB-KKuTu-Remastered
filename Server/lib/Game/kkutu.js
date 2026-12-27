@@ -22,6 +22,8 @@ import * as Const from '../const.js';
 import { background } from '../sub/collection.js';
 import * as JLog from '../sub/jjlog.js';
 import DiffMatchPatch from 'diff-match-patch';
+import { isDeepStrictEqual } from 'node:util';
+import { mergeChanges, mergeRecord } from './progress.js';
 // Discord Webhook [S]
 import GLOBAL from '../sub/global.json' with { type: 'json' };
 import * as DCWH from '../sub/dcwh.js';
@@ -55,6 +57,7 @@ const PER_OKG = 600000;
 const STROKE_WINDOW = 10000; // ms
 const MAX_STROKES_PER_WINDOW = 1200;
 const MAX_STROKE_POINTS = 500; // per message
+const SAVE_ATTEMPTS = 5;
 
 KKuTu.init = function(_DB, _DIC, _ROOM, _GUEST_PERMISSION, _CHAN){
 	DB = _DB;
@@ -426,7 +429,7 @@ KKuTu.Client = function(socket, profile, sid){
 		}
 		if(expired.length){
 			my.send('expired', { list: expired });
-			my.flush(my.box, my.equip);
+			my.flush();
 		}
 	};
 	/** Loads the stored data and resolves whether the client may join: `{ result, black, blockedUntil }` */
@@ -463,8 +466,10 @@ KKuTu.Client = function(socket, profile, sid){
 		my.enhance = my.data.enhance || {};
 		my.money = Number($user.money);
 		my.friends = $user.friends || {};
+		loaded = getProgress();
 		if(first){
-			my.flush();
+			DB.users.upsert([ '_id', my.id ]).set([ 'money', my.money ], [ 'kkutu', my.data ]).send();
+			background(DB.redis.putGlobal(my.id, my.data.score));
 			DB.users.update([ '_id', my.id ]).set([ 'nickname', my.nickname || "별명 미지정" ]).send();
 			// TODO: 처리
 			if(!my.nickname) JLog.warn(`OAuth로부터 별명을 받아오지 못한 유저가 있습니다. #${my.id}`);
@@ -478,24 +483,55 @@ KKuTu.Client = function(socket, profile, sid){
 		if(Cluster.isPrimary && $user.server) return { result: 409, black: $user.server };
 		return { result: 200 };
 	}
-	/** Stores the data and resolves the ranking before the change: `{ id, prev }` */
-	my.flush = (box, equip, friends) => background(flush(box, equip, friends));
-	async function flush(box, equip, friends){
-		if(my.guest) return { id: my.id, prev: 0 };
-		if(my.data && my.enhance !== my.data.enhance) my.data.enhance = my.enhance;
-		await DB.users.upsert([ '_id', my.id ]).set(
-			!isNaN(my.money) ? [ 'money', my.money ] : undefined,
-			(my.data && !isNaN(my.data.score)) ? [ 'kkutu', my.data ] : undefined,
-			box ? [ 'box', my.box ] : undefined,
-			equip ? [ 'equip', my.equip ] : undefined,
-			friends ? [ 'friends', my.friends ] : undefined
-		).run();
+	// The stored progress that the current one is based on, and the last save, which the next one waits for.
+	let loaded;
+	let saving = Promise.resolve();
+	const getProgress = () => structuredClone({ money: my.money, kkutu: { ...my.data }, box: my.box, equip: my.equip });
+	/** Stores what changed since the data was loaded and resolves `{ id, prev, money }`; `prev` is the ranking before the change. */
+	my.flush = () => {
+		if(my.guest) return Promise.resolve({ id: my.id, prev: 0, money: my.money });
+		const from = loaded;
+		const to = loaded = getProgress();
+		const saved = saving.then(() => save(from, to));
+		
+		saving = saved.catch(() => {
+			// Keep the changes for the next save.
+			if(loaded === to) loaded = from;
+		});
+		return background(saved);
+	};
+	async function save(from, to){
+		const { money, score } = await saveChanges(from, to);
 		const prev = await DB.redis.getGlobal(my.id);
 		
-		await DB.redis.putGlobal(my.id, my.data.score);
-		JLog.log(`FLUSHED [${my.id}] PTS=${my.data.score} MNY=${my.money}`);
-		return { id: my.id, prev };
+		// Show what was bought or refunded in the meantime.
+		if(loaded === to){
+			my.money += money - to.money;
+			loaded.money = money;
+		}
+		await DB.redis.putGlobal(my.id, score);
+		JLog.log(`FLUSHED [${my.id}] PTS=${score} MNY=${money}`);
+		return { id: my.id, prev, money };
 	}
+	async function saveChanges(from, to){
+		for(let i=0; i<SAVE_ATTEMPTS; i++){
+			const $user = await DB.users.findOne([ '_id', my.id ]).limit([ 'money', true ], [ 'kkutu', true ], [ 'box', true ], [ 'equip', true ]).run();
+			if(!$user) break;
+			const money = mergeChanges(Number($user.money), from.money, to.money);
+			const kkutu = mergeRecord(new KKuTu.Data($user.kkutu), from.kkutu, to.kkutu);
+			// Like the web server, store only if nobody changed the money since it was read.
+			const { rowCount } = await DB.users.update([ '_id', my.id ], [ 'money', $user.money ]).set(
+				[ 'money', money ],
+				[ 'kkutu', kkutu ],
+				...[ 'box', 'equip' ].map((key) => !isDeepStrictEqual(from[key], to[key]) && [ key, mergeChanges($user[key] ?? {}, from[key], to[key]) ])
+			).run();
+			
+			if(rowCount) return { money, score: kkutu.score };
+		}
+		JLog.error(`Failed to store the progress of #${my.id}`);
+		return { money: to.money, score: to.kkutu.score };
+	}
+	my.saveFriends = () => DB.users.update([ '_id', my.id ]).set([ 'friends', my.friends ]).send();
 	my.invokeWordPiece = function(text, coef){
 		if(!my.game.wpc) return;
 		
@@ -783,14 +819,14 @@ KKuTu.Client = function(socket, profile, sid){
 		else my.box[k] = q;
 		
 		my.send('obtain', { key: k, q });
-		if(flush) my.flush(true);
+		if(flush) my.flush();
 	};
 	my.addFriend = function(id){
 		const fd = DIC[id];
 		
 		if(!fd) return;
 		my.friends[id] = fd.profile.title || fd.profile.name;
-		my.flush(false, false, true);
+		my.saveFriends();
 		my.send('friendEdit', { friends: my.friends });
 	};
 	async function removeMeFrom(id){
@@ -803,7 +839,7 @@ KKuTu.Client = function(socket, profile, sid){
 	my.removeFriend = function(id){
 		background(removeMeFrom(id));
 		delete my.friends[id];
-		my.flush(false, false, true);
+		my.saveFriends();
 		my.send('friendEdit', { friends: my.friends });
 	};
 };
@@ -1287,6 +1323,8 @@ KKuTu.Room = function(room, channel){
 		clearTimeout(my.game.qTimer);
 	};
 	my.roundEnd = function(data){
+		// The lobby only mirrors the room; the room server counts the result and publishes it.
+		if(Cluster.isPrimary) return;
 		let i, o;
 		const res = [];
 		const users = {};
@@ -1353,7 +1391,7 @@ KKuTu.Room = function(room, channel){
 			}
 			users[o.id] = o.getData();
 			
-			flushes.push(o.flush(true));
+			flushes.push(o.flush());
 		}
 		background(announceResult());
 		my.gaming = false;
@@ -1366,7 +1404,10 @@ KKuTu.Room = function(room, channel){
 			const saved = await Promise.all(flushes);
 			const ranks = {};
 			
-			for(const { id, prev } of saved) ranks[id] = { prev };
+			for(const { id, prev, money } of saved){
+				ranks[id] = { prev };
+				users[id].money = money;
+			}
 			for(const { target, data: list } of await Promise.all(saved.map(({ id }) => DB.redis.getSurround(id)))) ranks[target].list = list;
 			my.byMaster('roundEnd', { result: res, users, ranks, data }, true);
 			if(Cluster.isWorker && UseDiscordWebhook){ // dcwh
