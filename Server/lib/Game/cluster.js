@@ -16,6 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import '../sub/checknode.js';
 import Cluster from 'node:cluster';
 import * as Const from '../const.js';
 import * as JLog from '../sub/jjlog.js';

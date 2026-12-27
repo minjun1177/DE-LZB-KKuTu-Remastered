@@ -16,6 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import '../sub/checknode.js';
 import Cluster from 'node:cluster';
 const CPU = Number(process.argv[2]); //require("os").cpus().length;
 
