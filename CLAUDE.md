@@ -77,4 +77,5 @@ Two independent programs share PostgreSQL, Redis, `const.js` and `sub/`:
 - `kkutu_manner_*` caches whether any word can follow a character. The game computes a value only while it is `NULL`, so after bulk changes to `kkutu_ko` / `kkutu_en`, rebuild it with `manner_maker.js`.
 - `db.sql` in the current tree is an empty file, although the docs describe it as a ~40 MB seed. A new database, including the Docker one, gets no tables from it. The last full dump in history is `git show e883a32:db.sql`.
 - `sub/pub.txt` existing (it is tracked) turns on public mode (`global.isPublic`).
+- Under the systemd services (`deploy/`), the web server serves `Web/public` from this checkout, so `npm run build` publishes the client at once while the game servers keep running the old code. When a change touches the messages between them, build only as part of the deployment (`deploy/update.sh`).
 - Restart both servers after changing server code or `const.js`. Language files are cached too; `GET /language/flush` reloads them (admin or internal network only).
