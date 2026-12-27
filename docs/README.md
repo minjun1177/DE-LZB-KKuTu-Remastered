@@ -21,14 +21,14 @@ documents below.
 
 ## At a glance
 
-- **Language / runtime:** Node.js (cluster-based), originally Node 8+; the
-  Discord-webhook feature is verified on Node 24.13.1. Docker image pins Node 12.
+- **Language / runtime:** JavaScript (ES modules) on Node.js 24 or later,
+  cluster-based. The Docker image ships Node 24.
 - **Web framework:** Express + Pug, sessions via `express-session`
   (optionally backed by Redis).
 - **Real-time transport:** WebSocket (`ws`), optionally over TLS (`wss`).
 - **Database:** PostgreSQL (`pg`); Redis is optional (ranking/session cache).
 - **Auth:** Passport with many OAuth providers (Discord, Google, Naver, Kakao, …).
-- **Build:** Grunt (`concat` + `uglify`) bundles client-side game scripts.
+- **Build:** esbuild bundles client-side game scripts (`Server/lib/build.js`).
 - **Desktop launcher:** an Electron shell (`Server/main.js`) is available but the
   servers normally run head-less via the shell scripts / Docker.
 

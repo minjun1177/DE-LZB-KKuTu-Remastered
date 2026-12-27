@@ -89,11 +89,13 @@ WebSocket clients (one per entry in `MAIN_PORTS`) to the game servers.
 ├── db.sql                     # full PostgreSQL schema + seed data (~40 MB)
 ├── docs/                      # ← you are here
 └── Server/
-    ├── server-*-linux.sh      # start / stop / grunt helper scripts
+    ├── server-*-linux.sh      # start / stop / build helper scripts
     └── lib/
         ├── const.js           # GAME RULES, options, scoring, themes, flags
         ├── package.json       # runtime deps (kkutu-core)
-        ├── Gruntfile.js       # client-side JS bundling (uglify)
+        ├── build.js           # client-side JS bundling (esbuild)
+        ├── eslint.config.js   # lint rules
+        ├── test/              # unit tests, end-to-end tests in e2e/
         ├── sub/               # shared helpers + config (see below)
         ├── Game/              # game server
         │   ├── cluster.js     # cluster entry point
@@ -121,8 +123,7 @@ WebSocket clients (one per entry in `MAIN_PORTS`) to the game servers.
 | `global.json` | **(git-ignored)** main runtime config — see [CONFIGURATION.md](./CONFIGURATION.md) |
 | `auth.json`   | **(git-ignored)** OAuth client IDs/secrets per provider |
 | `jjlog.js`    | Coloured console logger (`info` / `success` / `warn` / `error` / `alert`) |
-| `collection.js` | Thin abstraction over Postgres/Redis "collections" (Mongo-like API) |
-| `lizard.js`   | Tiny promise/tail helper used throughout the DB layer |
+| `collection.js` | Thin abstraction over Postgres/Redis "collections" (Mongo-like API); `run()` returns a promise |
 | `secure.js`   | Loads SSL cert/key for `https`/`wss` |
 | `checkpub.js` | Determines whether the instance is "public" |
 | `recaptcha.js`| reCAPTCHA verification |
@@ -175,14 +176,14 @@ Key tables (full schema in `db.sql`, documented in `Server/README.md`):
 
 Game modes are defined in two places:
 
-1. **`lib/const.js` → `exports.RULE`** registers every mode by a 3-letter code
+1. **`lib/const.js` → `RULE`** registers every mode by a 3-letter code
    (e.g. `KKT`, `EKT`, `KCW`, `KTY`, `HUN`, `KDA`, `KSS`, `KDG`). Each entry
    declares its `lang`, `rule` name, allowed special `opts`, `time` constant,
    whether AI bots are allowed (`ai`), whether it uses the big board (`big`),
    and end-when-quit behaviour (`ewq`). `GAME_TYPE` is the ordered list of codes.
 
 2. **`lib/Game/games/<rule>.js`** implements the server-side logic for each
-   rule, all built on the shared base in `games/_form.js`:
+   rule, all following the template in `games/_form.js`:
 
    | File | Rule | Description |
    |------|------|-------------|
@@ -197,14 +198,15 @@ Game modes are defined in two places:
    | `drawing.js`   | Drawing   | Draw-and-guess (uses Fabric.js on client) |
 
 The matching **client-side** rule renderers live in
-`lib/Web/lib/kkutu/rule_<rule>.js` and are bundled by Grunt.
+`lib/Web/lib/kkutu/rule_<rule>.js` and are bundled by `lib/build.js`.
 
 ### Adding / changing a mode
 
-- Server logic: add or edit `lib/Game/games/<rule>.js`.
+- Server logic: add or edit `lib/Game/games/<rule>.js`, and register a new rule
+  in `Rule` in `lib/Game/kkutu.js`.
 - Register/adjust the mode in `lib/const.js` (`RULE` + implicitly `GAME_TYPE`).
 - Client renderer: add `lib/Web/lib/kkutu/rule_<rule>.js` and include it in the
-  `KKUTU_LIST` array in `lib/Gruntfile.js`, then rebuild (see §7).
+  `GAME_FILES` array in `lib/build.js`, then rebuild (see §7).
 
 ## 6. Authentication
 
@@ -223,19 +225,21 @@ To add a provider, copy an existing `auth/auth_*.js`.
 Admin privileges are granted by adding a user's `_id` to the `ADMIN` array in
 `global.json`.
 
-## 7. Build pipeline (Grunt)
+## 7. Build pipeline (esbuild)
 
 Client-side JavaScript is authored in `lib/Web/lib/` and bundled into
-`lib/Web/public/js/` by `lib/Gruntfile.js`:
+`lib/Web/public/js/` by `lib/build.js`:
 
-- `uglify` minifies each entry into `*.min.js` with the GPL banner; the
+- Each entry is minified into `*.min.js` with the GPL banner; the
   per-rule kkutu scripts become one `in_game_kkutu.min.js`.
-- The custom `pack` task wraps the bundled game script in an IIFE.
+- The files of the game script share one scope; they are joined and wrapped in an
+  IIFE.
+- The target is browsers with ES2020 support.
 
 Run from `Server/lib`:
 
 ```bash
-npx grunt default pack   # build + pack (what the Dockerfile runs)
+npm run build   # what the Dockerfile runs
 ```
 
 The built `*.min.js` files are git-ignored (see `.gitignore`), so a build step

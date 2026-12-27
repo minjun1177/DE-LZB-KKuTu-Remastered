@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: Server/lib
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Server/lib/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      # const.js reads global.json, which is not in the repository.
+      - run: cp sub/global.inc.json sub/global.json
+      - run: npm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Server/lib/package-lock.json
+      # PostgreSQL is part of the runner image.
+      - run: sudo apt-get update && sudo apt-get install -y redis-server
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:e2e

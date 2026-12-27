@@ -19,7 +19,7 @@ The **web server** (portal, login, shop) and the **game server** (lobby, game ro
 
 | Requirement | Version | Notes |
 | --- | --- | --- |
-| **Node.js** | 20 or higher | Uses built-in `fetch` |
+| **Node.js** | 24 or higher | ES modules, JSON imports |
 | **PostgreSQL** | 13 or higher | Dictionary, users, shop |
 | **Redis** | 5 or higher | **Required** — sessions, rankings, session secret key |
 | **Docker + Compose v2** | Optional | Only required for Option A |
@@ -61,8 +61,8 @@ cp Server/lib/sub/auth.inc.json   Server/lib/sub/auth.json
 
 # 3. Install dependencies and build client scripts
 cd Server/lib
-npm ci --omit=optional
-npx grunt default pack
+npm ci --omit=dev
+npm run build
 
 # 4. Start the servers (2 game servers + 1 web server; logs in Server/*.log)
 cd ..
@@ -77,6 +77,14 @@ cd ..
 | `server-grunt-linux.sh` | Stop → build client → start |
 
 **Manual run:** From `Server/`, run `node lib/Game/cluster.js <server number> <worker count>`, `node lib/Web/cluster.js <worker count>`.
+
+**Development:** From `Server/lib`, after `npm ci`:
+
+```bash
+npm run lint        # ESLint
+npm test            # Unit tests (global.json must exist)
+npm run test:e2e    # Starts temporary PostgreSQL, Redis and servers; needs both installed
+```
 
 **Important:** The game server and web server must read the **same `global.json`** to connect to each other. Restart both after updating code.
 
@@ -125,12 +133,13 @@ DE-LZB-KKuTu/
     ├── server-*-linux.sh              # Start / stop / restart / build
     ├── data/                          # Example nginx configs, etc.
     └── lib/
-        ├── package.json, Gruntfile.js
+        ├── package.json, build.js     # Dependencies, client script build
         ├── const.js                   # Game rules and constants
         ├── Game/                      # Game server (cluster → master / slave, games/)
         ├── Web/                       # Web server (routes/, auth/, views/, lang/, public/)
-        │   └── lib/                   # Client script sources (built to public/js by grunt)
-        └── sub/                       # Shared modules and configuration files
+        │   └── lib/                   # Client script sources (built to public/js by build.js)
+        ├── sub/                       # Shared modules and configuration files
+        └── test/                      # Unit tests, end-to-end tests (e2e/)
 ```
 
 ---

@@ -87,11 +87,13 @@ node lib/Web/cluster.js <cpuCount>
 ├── db.sql                     # 전체 PostgreSQL 스키마 + 시드 데이터 (~40 MB)
 ├── docs/                      # ← 현재 위치
 └── Server/
-    ├── server-*-linux.sh      # 시작 / 중지 / grunt 보조 스크립트
+    ├── server-*-linux.sh      # 시작 / 중지 / 빌드 보조 스크립트
     └── lib/
         ├── const.js           # 게임 규칙, 옵션, 점수, 테마, 플래그
         ├── package.json       # 런타임 의존성 (kkutu-core)
-        ├── Gruntfile.js       # 클라이언트 JS 번들링 (uglify)
+        ├── build.js           # 클라이언트 JS 번들링 (esbuild)
+        ├── eslint.config.js   # 린트 규칙
+        ├── test/              # 단위 테스트, e2e/ 통합 테스트
         ├── sub/               # 공용 헬퍼 + 설정 (아래 참고)
         ├── Game/              # 게임 서버
         │   ├── cluster.js     # cluster 진입점
@@ -119,8 +121,7 @@ node lib/Web/cluster.js <cpuCount>
 | `global.json` | **(git 제외)** 메인 런타임 설정 — [CONFIGURATION.ko.md](./CONFIGURATION.ko.md) 참고 |
 | `auth.json`   | **(git 제외)** 제공자별 OAuth 클라이언트 ID/시크릿 |
 | `jjlog.js`    | 컬러 콘솔 로거 (`info` / `success` / `warn` / `error` / `alert`) |
-| `collection.js` | Postgres/Redis "컬렉션"에 대한 얇은 추상화 (Mongo 유사 API) |
-| `lizard.js`   | DB 계층 전반에서 쓰이는 작은 promise/tail 헬퍼 |
+| `collection.js` | Postgres/Redis "컬렉션"에 대한 얇은 추상화 (Mongo 유사 API). `run()`은 promise를 돌려준다 |
 | `secure.js`   | `https`/`wss`용 SSL 인증서/키 로드 |
 | `checkpub.js` | 인스턴스가 "공개"인지 판별 |
 | `recaptcha.js`| reCAPTCHA 검증 |
@@ -172,14 +173,14 @@ Redis는 필수이며 연결된 뒤에 서버가 시작합니다. 연결 파라�
 
 게임 모드는 두 곳에서 정의됩니다.
 
-1. **`lib/const.js` → `exports.RULE`**: 모든 모드를 3글자 코드로 등록합니다
+1. **`lib/const.js` → `RULE`**: 모든 모드를 3글자 코드로 등록합니다
    (예: `KKT`, `EKT`, `KCW`, `KTY`, `HUN`, `KDA`, `KSS`, `KDG`). 각 항목은
    언어(`lang`), 규칙(`rule`) 이름, 허용 특수 옵션(`opts`), 시간 상수(`time`),
    AI 봇 허용 여부(`ai`), 큰 화면 사용 여부(`big`), 턴 이탈 시 라운드 종료
    여부(`ewq`)를 선언합니다. `GAME_TYPE`은 코드들의 순서 목록입니다.
 
 2. **`lib/Game/games/<rule>.js`**: 각 규칙의 서버 측 로직을 구현하며, 모두
-   `games/_form.js`의 공용 베이스 위에 만들어집니다.
+   `games/_form.js`의 틀을 따릅니다.
 
    | 파일 | 규칙 | 설명 |
    |------|------|------|
@@ -194,14 +195,15 @@ Redis는 필수이며 연결된 뒤에 서버가 시작합니다. 연결 파라�
    | `drawing.js`   | Drawing   | 그림 그리고 맞히기(클라이언트에서 Fabric.js 사용) |
 
 **클라이언트 측** 규칙 렌더러는 `lib/Web/lib/kkutu/rule_<rule>.js`에 있으며
-Grunt로 번들링됩니다.
+`lib/build.js`로 번들링됩니다.
 
 ### 모드 추가 / 변경
 
-- 서버 로직: `lib/Game/games/<rule>.js`를 추가/수정합니다.
+- 서버 로직: `lib/Game/games/<rule>.js`를 추가/수정하고, 새 규칙이면
+  `lib/Game/kkutu.js`의 `Rule`에 등록합니다.
 - 모드 등록/조정: `lib/const.js`(`RULE` + 암묵적으로 `GAME_TYPE`).
 - 클라이언트 렌더러: `lib/Web/lib/kkutu/rule_<rule>.js`를 추가하고
-  `lib/Gruntfile.js`의 `KKUTU_LIST` 배열에 포함시킨 뒤 다시 빌드합니다(§7 참고).
+  `lib/build.js`의 `GAME_FILES` 배열에 포함시킨 뒤 다시 빌드합니다(§7 참고).
 
 ## 6. 인증
 
@@ -219,19 +221,20 @@ Grunt로 번들링됩니다.
 새 제공자를 추가하려면 기존 `auth/auth_*.js` 하나를 복사하세요. 관리자 권한은
 `global.json`의 `ADMIN` 배열에 사용자의 `_id`를 추가하여 부여합니다.
 
-## 7. 빌드 파이프라인 (Grunt)
+## 7. 빌드 파이프라인 (esbuild)
 
-클라이언트 측 JavaScript는 `lib/Web/lib/`에서 작성되며 `lib/Gruntfile.js`에 의해
+클라이언트 측 JavaScript는 `lib/Web/lib/`에서 작성되며 `lib/build.js`에 의해
 `lib/Web/public/js/`로 번들링됩니다.
 
-- `uglify`: 각 항목을 GPL 배너와 함께 `*.min.js`로 압축합니다. 규칙별 kkutu
+- 각 항목을 GPL 배너와 함께 `*.min.js`로 압축합니다. 규칙별 kkutu
   스크립트는 `in_game_kkutu.min.js` 하나가 됩니다.
-- 커스텀 `pack` 태스크: 번들된 게임 스크립트를 IIFE로 감쌉니다.
+- 게임 스크립트의 파일들은 한 스코프를 공유하며, 합친 뒤 IIFE로 감쌉니다.
+- 대상 브라우저는 ES2020 이상입니다.
 
 `Server/lib`에서 실행:
 
 ```bash
-npx grunt default pack   # 빌드 + 패킹 (Dockerfile이 실행하는 것)
+npm run build   # Dockerfile이 실행하는 것
 ```
 
 빌드된 `*.min.js` 파일은 git에서 제외됩니다(`.gitignore` 참고). 따라서 새로

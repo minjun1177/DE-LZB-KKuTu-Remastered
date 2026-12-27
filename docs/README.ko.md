@@ -20,14 +20,14 @@ DE-LZB-KKuTu는 [쪼리핑님의 KKuTu](https://github.com/JJoriping/KKuTu)를
 
 ## 한눈에 보기
 
-- **언어 / 런타임:** Node.js (cluster 기반). 원래 Node 8+ 기준이며, Discord
-  웹훅 기능은 Node 24.13.1에서 동작이 확인되었습니다. Docker 이미지는 Node 12를 고정합니다.
+- **언어 / 런타임:** Node.js 24 이상에서 동작하는 JavaScript(ES 모듈), cluster 기반.
+  Docker 이미지에는 Node 24가 들어 있습니다.
 - **웹 프레임워크:** Express + Pug, 세션은 `express-session`
   (선택적으로 Redis 백엔드).
 - **실시간 전송:** 웹소켓(`ws`), 선택적으로 TLS(`wss`) 사용.
 - **데이터베이스:** PostgreSQL(`pg`). Redis는 선택 사항(랭킹/세션 캐시).
 - **인증:** Passport 기반의 다양한 OAuth 제공자(Discord, Google, Naver, Kakao 등).
-- **빌드:** Grunt(`concat` + `uglify`)로 클라이언트 게임 스크립트를 번들링.
+- **빌드:** esbuild로 클라이언트 게임 스크립트를 번들링(`Server/lib/build.js`).
 - **데스크톱 런처:** Electron 셸(`Server/main.js`)이 제공되지만, 서버는 보통
   셸 스크립트나 Docker로 헤드리스 실행됩니다.
 
