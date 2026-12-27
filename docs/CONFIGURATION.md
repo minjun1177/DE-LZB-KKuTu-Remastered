@@ -63,6 +63,9 @@ game servers with **one worker each** (room ports are consecutive, these are not
 - Use the SSL/TLS mode **Full (strict)**. Flexible only works on port 443.
 - `WAF` trusts the `CF-Connecting-IP` header, so let only
   [Cloudflare's addresses](https://www.cloudflare.com/ips/) reach these ports.
+- Devices on your Tailscale network may open the pages without Cloudflare. Publish
+  each port with `tailscale serve --bg --https=<port> https+insecure://127.0.0.1:<port>`
+  (443 goes to `KKT_PORTAL_HTTPS_PORT`) to give them a valid certificate.
 
 ### Database
 

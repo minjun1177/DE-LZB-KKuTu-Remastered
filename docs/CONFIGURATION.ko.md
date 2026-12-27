@@ -63,6 +63,9 @@ Cloudflare 프록시는 [정해진 포트](https://developers.cloudflare.com/fun
 - SSL/TLS 모드는 **Full (strict)** 를 사용합니다. Flexible은 443 포트에서만 동작합니다.
 - `WAF`는 `CF-Connecting-IP` 헤더를 신뢰하므로, 이 포트에는
   [Cloudflare IP](https://www.cloudflare.com/ips/)만 접속할 수 있게 하세요.
+- 같은 Tailscale 네트워크의 기기는 Cloudflare 없이도 페이지를 열 수 있습니다. 포트마다
+  `tailscale serve --bg --https=<포트> https+insecure://127.0.0.1:<포트>`를 실행하면
+  (443은 `KKT_PORTAL_HTTPS_PORT`로 연결) 유효한 인증서가 붙습니다.
 
 ### 데이터베이스
 

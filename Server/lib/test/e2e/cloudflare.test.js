@@ -71,6 +71,15 @@ test('the page sends the browser to the secure game ports', async () => {
 test('a page request that did not pass through Cloudflare is refused', async () => {
 	assert.equal((await get('/', { 'X-Forwarded-For': PLAYER_IP })).status, 403);
 });
+test('a page request over Tailscale is accepted without Cloudflare', async () => {
+	assert.equal((await get('/', { 'X-Forwarded-For': '100.67.1.2' })).status, 200);
+	// Just outside 100.64.0.0/10
+	assert.equal((await get('/', { 'X-Forwarded-For': '100.63.255.255' })).status, 403);
+	assert.equal((await get('/', { 'X-Forwarded-For': '100.128.0.1' })).status, 403);
+});
+test('Tailscale devices do not count as the internal network', async () => {
+	assert.equal((await get('/login', { 'X-Forwarded-For': '100.67.1.2' })).status, 403);
+});
 test('the web server reaches the lobby over TLS', async () => {
 	await until(async () => JSON.parse((await get('/servers')).text).list[0] === 0, 'the player count');
 });

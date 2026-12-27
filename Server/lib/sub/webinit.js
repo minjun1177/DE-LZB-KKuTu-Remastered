@@ -135,6 +135,11 @@ export function isInternalIp(ip){
 	if(/^172\.(1[6-9]|2\d|3[0-1])\./.test(normalized)) return true;
 	return false;
 }
+// Tailscale gives its devices addresses in 100.64.0.0/10. They may skip Cloudflare,
+// but isInternalIp leaves them out because it also opens the admin features.
+function isTailscaleIp(ip){
+	return /^(::ffff:)?100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip);
+}
 export function page(req, res, file, data){
 	if(data == undefined)	data = {};
 	if(req.session.createdAt){
@@ -153,7 +158,7 @@ export function page(req, res, file, data){
 	data.lang = resolveLocale(req, res);
 	data.langSwitch = getLocaleSwitch(req, data.lang);
 
-	if(GLOBAL.WAF && !cfConnectingIp && !isInternalIp(addr)) return res.status(403).send("Direct ip connection is not allowed.");
+	if(GLOBAL.WAF && !cfConnectingIp && !isInternalIp(addr) && !isTailscaleIp(addr)) return res.status(403).send("Direct ip connection is not allowed.");
 
 	// URL ...?locale=en_US (또는 /locale/en_US) 로 언어를 바꾸면 쿠키에 저장되어 계속 유지된다.
 
