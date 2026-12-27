@@ -76,13 +76,17 @@ cd ..
 | `server-restart-linux.sh` | Stop and restart servers |
 | `server-grunt-linux.sh` | Stop → build client → start |
 
-**Start at boot (systemd):** `sudo deploy/systemd/install.sh` registers `kkutu-game@0`, `kkutu-game@1`, `kkutu-web` and, if `Server/tunnel.sh` exists, `kkutu-tunnel`. They replace the scripts above.
+**Start at boot (systemd):** `deploy/install.sh` registers the servers, and the tunnel if `Server/tunnel.sh` exists, as services. They then replace the scripts above.
 
-```bash
-sudo systemctl restart kkutu-game@0 kkutu-game@1 kkutu-web  # After changing server code or global.json
-sudo journalctl -u 'kkutu-*' -f                              # Logs
-sudo deploy/systemd/install.sh --remove                      # Unregister
-```
+| Script (`deploy/`) | Description |
+| --- | --- |
+| `install.sh` / `uninstall.sh` | Register and start / stop and remove the services |
+| `start.sh`, `stop.sh` | Start, stop everything |
+| `restart.sh` | Restart the game and web servers |
+| `status.sh`, `logs.sh` | Show the state, follow the logs |
+| `update.sh` | Pull, build the client, restart |
+
+`start.sh`, `stop.sh`, `restart.sh` and `logs.sh` also take `game`, `web`, `tunnel` or `all`, such as `deploy/restart.sh web` after editing `auth.json`.
 
 **Manual run:** From `Server/`, run `node lib/Game/cluster.js <server number> <worker count>`, `node lib/Web/cluster.js <worker count>`.
 
@@ -135,7 +139,7 @@ DE-LZB-KKuTu/
 ├── Dockerfile, docker-compose.yml     # Docker image and stack
 ├── docker-setup.sh, docker-setup.bat  # Docker helper scripts
 ├── db.sql                             # PostgreSQL dump
-├── deploy/                            # Docker configuration and systemd installer
+├── deploy/                            # Docker configuration and systemd scripts
 ├── docs/                              # Architecture, configuration, and Docker docs
 └── Server/
     ├── server-*-linux.sh              # Start / stop / restart / build

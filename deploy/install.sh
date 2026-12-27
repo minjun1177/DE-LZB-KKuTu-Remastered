@@ -1,26 +1,13 @@
 #!/usr/bin/env bash
-# Runs the game servers, the web server and the tunnel as systemd services, so
-# that they start at boot and restart after a crash.
+# Registers the game servers, the web server and the tunnel as systemd services,
+# so that they start at boot and restart after a crash. Run it again to update.
 #
-#   sudo deploy/systemd/install.sh            # install or update, then (re)start
-#   deploy/systemd/install.sh --print <dir>   # only write the units to <dir>
-#   sudo deploy/systemd/install.sh --remove
+#   deploy/install.sh                 # register and (re)start
+#   deploy/install.sh --print <dir>   # only write the units to <dir>
 #
 # NODE=<path> selects the Node binary (24 or newer), KKT_SV_NAME the server name.
-set -euo pipefail
+source "$(dirname "$0")/common.sh"
 
-SERVER_DIR=$(cd "$(dirname "$0")/../../Server" && pwd)
-RUN_USER=$(stat -c %U "${SERVER_DIR}")
-SV_NAME=${KKT_SV_NAME:-DE LZB KKuTu}
-UNITS=(kkutu-game@0.service kkutu-game@1.service kkutu-web.service)
-# tunnel.sh holds a secret, so it is not in the repository and may be missing.
-[ -x "${SERVER_DIR}/tunnel.sh" ] && UNITS+=(kkutu-tunnel.service)
-
-find_node() {
-	local home
-	home=$(getent passwd "${RUN_USER}" | cut -d: -f6)
-	ls -d "${home}"/.nvm/versions/node/v*/bin/node 2>/dev/null | sort -V | tail -1 | grep . || command -v node
-}
 write_unit() { # <file> <description> <command> [more unit lines]
 	cat > "$1" <<UNIT
 [Unit]
@@ -32,7 +19,7 @@ ${4:-}
 [Service]
 User=${RUN_USER}
 WorkingDirectory=${SERVER_DIR}
-Environment="KKT_SV_NAME=${SV_NAME}"
+Environment="KKT_SV_NAME=${KKT_SV_NAME:-DE LZB KKuTu}"
 ExecStart=$3
 Restart=always
 RestartSec=3
@@ -55,28 +42,20 @@ write_units() {
 	fi
 }
 
-case "${1:-}" in
-	--print)
-		write_units "${2:?directory}"
-		exit
-		;;
-	--remove)
-		systemctl disable --now "${UNITS[@]}"
-		rm -f /etc/systemd/system/kkutu-{game@,web,tunnel}.service
-		systemctl daemon-reload
-		exit
-		;;
-esac
+if [ "${1:-}" = --print ]; then
+	write_units "${2:?directory}"
+	exit
+fi
 
-[ "$(id -u)" = 0 ] || { echo "Run this with sudo." >&2; exit 1; }
+need_root "$@"
 write_units /etc/systemd/system
 systemctl daemon-reload
-systemctl stop "${UNITS[@]}"
+systemctl stop "${ALL[@]}"
 # Copies started by hand still hold the ports.
 for pid in $(pgrep -u "${RUN_USER}" -f 'lib/(Game|Web)/cluster\.js|^\./minitunnel client' || true); do
 	if [ "$(readlink "/proc/${pid}/cwd")" = "${SERVER_DIR}" ]; then kill "${pid}" 2>/dev/null || true; fi
 done
 sleep 2
-systemctl enable --now "${UNITS[@]}"
+systemctl enable --now "${ALL[@]}"
 sleep 5
-systemctl --no-pager --lines=0 status "${UNITS[@]}"
+"${DEPLOY_DIR}/status.sh"
