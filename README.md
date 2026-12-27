@@ -26,7 +26,7 @@ The **web server** (portal, login, shop) and the **game server** (lobby, game ro
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/minjun1177/DE-LZB-KKuTu.git && cd DE-LZB-KKuTu
+git clone https://github.com/minjun1177/DE-LZB-KKuTu-Remastered.git && cd DE-LZB-KKuTu-Remastered
 
 # 2. Start everything with Docker (DB, Redis, game server, web server)
 ./docker-setup.sh up
