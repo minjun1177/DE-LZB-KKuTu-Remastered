@@ -2,6 +2,10 @@
 # Rule the words! DE LZB KKuTu
 # You can see this file in <https://github.com/minjun1177/DE-LZB-KKuTu>
 # (shebang must be the first line or it is ignored)
+if systemctl is-enabled --quiet kkutu-web.service 2>/dev/null; then
+  echo "systemd runs the servers. Use: sudo systemctl start|stop|restart kkutu-game@0 kkutu-game@1 kkutu-web" >&2
+  exit 1
+fi
 export KKT_SV_NAME='DE LZB KKuTu'
 KKT_SV_NUMS=2
 echo "KKT_SV_NAME=${KKT_SV_NAME}, KKT_SV_NUMS=${KKT_SV_NUMS}"

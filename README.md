@@ -76,6 +76,14 @@ cd ..
 | `server-restart-linux.sh` | Stop and restart servers |
 | `server-grunt-linux.sh` | Stop → build client → start |
 
+**Start at boot (systemd):** `sudo deploy/systemd/install.sh` registers `kkutu-game@0`, `kkutu-game@1`, `kkutu-web` and, if `Server/tunnel.sh` exists, `kkutu-tunnel`. They replace the scripts above.
+
+```bash
+sudo systemctl restart kkutu-game@0 kkutu-game@1 kkutu-web  # After changing server code or global.json
+sudo journalctl -u 'kkutu-*' -f                              # Logs
+sudo deploy/systemd/install.sh --remove                      # Unregister
+```
+
 **Manual run:** From `Server/`, run `node lib/Game/cluster.js <server number> <worker count>`, `node lib/Web/cluster.js <worker count>`.
 
 **Development:** From `Server/lib`, after `npm ci`:
@@ -127,7 +135,7 @@ DE-LZB-KKuTu/
 ├── Dockerfile, docker-compose.yml     # Docker image and stack
 ├── docker-setup.sh, docker-setup.bat  # Docker helper scripts
 ├── db.sql                             # PostgreSQL dump
-├── deploy/                            # global.json / auth.json for Docker
+├── deploy/                            # Docker configuration and systemd installer
 ├── docs/                              # Architecture, configuration, and Docker docs
 └── Server/
     ├── server-*-linux.sh              # Start / stop / restart / build
