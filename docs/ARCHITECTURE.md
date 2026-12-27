@@ -52,8 +52,8 @@ node lib/Game/cluster.js <serverId> <cpuCount>
 ```
 
 - `serverId` (`SID`) selects which port set to use from `MAIN_PORTS` /
-  `ROOM_PORTS` in `global.json`. Passing the literal `test` enables development
-  ("under maintenance") mode (`global.test = true`).
+  `ROOM_PORTS` in `global.json`. A server listed in `TEST_SERVERS` runs in test
+  mode: only `ADMIN` and `TESTER` accounts may enter (see `docs/CONFIGURATION.md`).
 - `cpuCount` is the number of **slave** workers (game channels) to fork.
 - The **master** process (`master.js`) runs in the cluster primary. It manages
   the slaves, owns the public-facing WebSocket endpoint, handles admin commands,

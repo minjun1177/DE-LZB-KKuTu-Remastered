@@ -42,6 +42,7 @@ const T_ROOM = {};
 const T_USER = {};
 
 let SID;
+let isTestServer = false;
 const WDIC = {};
 
 export const GUEST_PERMISSION = {
@@ -406,6 +407,8 @@ Cluster.on('message', (worker, msg) => {
 });
 export function init(_SID, CHAN){
 	SID = _SID;
+	isTestServer = Const.TEST_SERVERS.includes(Number(SID));
+	if(isTestServer) JLog.alert(`Server ${SID} is in test mode. Only admins and testers can enter.`);
 	MainDB.ready = function(){
 		JLog.success("Master DB is ready.");
 		
@@ -469,6 +472,11 @@ async function acceptPlayer(socket, info, key){
 	$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
 	$c.remoteAddress = Blocker.getRemoteAddress(info);
 	
+	if(isTestServer && !Const.TESTERS.includes($c.id)){
+		$c.sendError(503);
+		$c.socket.close();
+		return;
+	}
 	if(DIC[$c.id]){
 		DIC[$c.id].sendError(408);
 		DIC[$c.id].socket.close();
@@ -540,7 +548,8 @@ function joinNewUser($c) {
 		users: KKuTu.getUserList(),
 		rooms: KKuTu.getRoomList(),
 		friends: $c.friends,
-		admin: $c.admin
+		admin: $c.admin,
+		test: isTestServer
 	});
 	if(!$c.admin) DCWH.sendDiscordWebhookOnUserJoin($c.nickname, $c.id, GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
 	background(narrateFriends($c.id, $c.friends, "on"));

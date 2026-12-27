@@ -12,6 +12,7 @@ const member = (id) => connect(stack, stack.newSession({ id, title: id, name: id
 test('a guest gets the welcome message with the fields the client reads', async () => {
 	const player = await connect(stack);
 	assert.equal(player.info.guest, true);
+	assert.equal(player.info.test, false);
 	assert.match(player.info.nickname, /^GUEST\d+$/);
 	assert.equal(player.id, `guest__${player.sid}`);
 	for(const key of [ 'users', 'rooms', 'friends', 'okg', 'playTime' ]) assert.ok(key in player.info || key == 'okg', key);

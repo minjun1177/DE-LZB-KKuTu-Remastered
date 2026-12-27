@@ -50,8 +50,8 @@ node lib/Game/cluster.js <serverId> <cpuCount>
 ```
 
 - `serverId`(`SID`)는 `global.json`의 `MAIN_PORTS` / `ROOM_PORTS`에서 어떤 포트
-  세트를 사용할지 결정합니다. 문자 `test`를 넘기면 개발("점검 중") 모드가
-  활성화됩니다(`global.test = true`).
+  세트를 사용할지 결정합니다. `TEST_SERVERS`에 적힌 서버는 테스트 모드로 동작해
+  `ADMIN`과 `TESTER` 계정만 접속할 수 있습니다(`docs/CONFIGURATION.ko.md` 참고).
 - `cpuCount`는 포크할 **slave** 워커(게임 채널)의 수입니다.
 - **master** 프로세스(`master.js`)는 cluster 기본 프로세스에서 실행됩니다.
   slave 관리, 외부 공개 웹소켓 엔드포인트 소유, 관리자 명령 처리, 스팸/어뷰징

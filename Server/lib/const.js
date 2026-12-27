@@ -21,6 +21,8 @@ import GLOBAL from './sub/global.json' with { type: 'json' };
 
 export const KKUTU_MAX = 400; // 서버 최대 동시접속자 수
 export const MAIN_PORTS = GLOBAL.MAIN_PORTS; // 운영 서버 포트
+export const TEST_SERVERS = GLOBAL.TEST_SERVERS ?? []; // Indexes of the game servers in test mode
+export const TESTERS = [ ...GLOBAL.ADMIN, ...(GLOBAL.TESTER ?? []) ]; // Accounts that may enter a server in test mode
 export const SPAM_CLEAR_DELAY = 1600; // 스팸 기록 삭제 시간 간격 (밀리초)
 export const SPAM_ADD_DELAY = 750; // 스팸 기록 추가 시간 간격 (밀리초)
 export const SPAM_LIMIT = 7; // 스팸으로 간주하는 입력 횟수

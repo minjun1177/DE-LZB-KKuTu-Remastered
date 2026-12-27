@@ -242,6 +242,7 @@ function onMessage(data, sourceSocket){
 			updateUI(undefined, true);
 			welcome();
 			updateCommunity();
+			if(data.test) alert(L['welcomeTestServer']);
 			break;
 		case 'conn':
 			$data.setUser(data.user.id, data.user);

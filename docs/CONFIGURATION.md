@@ -30,6 +30,8 @@ The core runtime config, loaded by `lib/const.js`, `lib/Web/db.js`,
 |-----|------|---------|---------|
 | `MAIN_PORTS` | number[] | `const.js`, web `main.js` | Public WebSocket port per game-server instance (web connects here) |
 | `ROOM_PORTS` | number[] | `const.js`, game `cluster.js` | Base port for each instance's room/slave listeners (`ROOM_PORTS[SID] + channelIndex`) |
+| `TEST_SERVERS` | number[] | game `master.js` | Indexes of the game servers in [test mode](#test-mode) (optional) |
+| `TESTER` | string[] | game `master.js` | User IDs that may enter a server in test mode, besides `ADMIN` (optional) |
 | `GAME_SERVER_HOST` | string | web `main.js`, game `master.js` | Host the web server uses to reach game servers (often `127.0.0.2`) |
 | `KKT_PORTAL_HTTP_PORT` | number | web `main.js` | Portal HTTP listen port (default `80`) |
 | `KKT_PORTAL_HTTPS_PORT` | number | web `main.js` | Portal HTTPS listen port (default `443`) |
@@ -44,6 +46,27 @@ The core runtime config, loaded by `lib/const.js`, `lib/Web/db.js`,
 | `SSL_OPTIONS` | object | Options passed to `secure.js` when building the HTTPS server |
 | `PASS` | string | Password for the admin page (`/gwalli`), checked in `routes/admin.js` |
 | `ADMIN` | string[] | Admin user IDs (e.g. `"discord-123456"`); grants admin commands & page |
+
+### Test mode
+
+A game server listed in `TEST_SERVERS` lets in only `ADMIN` and `TESTER` accounts;
+everybody else is told that the server is under maintenance. Use it to check a new
+version before players do, or to keep players out during maintenance.
+
+```json
+"TEST_SERVERS": [1],
+"TESTER": ["discord-000000000000000000"]
+```
+
+```bash
+sudo systemctl restart kkutu-game@1   # apply to server 1; ends the games on it
+```
+
+- List every server (`[0, 1]`) to close the whole game. To turn test mode off,
+  set `[]` and restart the same server.
+- It uses the same database as the other servers, so experience and money earned
+  in test mode are real.
+- The client script is shared by all servers, so it cannot be tested on one server only.
 
 ### Behind Cloudflare
 

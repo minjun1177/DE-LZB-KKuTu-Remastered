@@ -30,6 +30,8 @@ KKuTu는 몇 개의 JSON 파일에서 설정을 읽습니다. 그중 두 개
 |----|------|--------|------|
 | `MAIN_PORTS` | number[] | `const.js`, 웹 `main.js` | 게임 서버 인스턴스별 공개 웹소켓 포트 (웹이 여기로 연결) |
 | `ROOM_PORTS` | number[] | `const.js`, 게임 `cluster.js` | 인스턴스별 방/slave 리스너 기본 포트 (`ROOM_PORTS[SID] + 채널인덱스`) |
+| `TEST_SERVERS` | number[] | 게임 `master.js` | [테스트 모드](#테스트-모드)로 동작할 게임 서버의 번호 (선택) |
+| `TESTER` | string[] | 게임 `master.js` | `ADMIN` 외에 테스트 모드 서버에 접속할 수 있는 사용자 ID (선택) |
 | `GAME_SERVER_HOST` | string | 웹 `main.js`, 게임 `master.js` | 웹 서버가 게임 서버에 도달하는 호스트 (보통 `127.0.0.2`) |
 | `KKT_PORTAL_HTTP_PORT` | number | 웹 `main.js` | 포털 HTTP 수신 포트 (기본 `80`) |
 | `KKT_PORTAL_HTTPS_PORT` | number | 웹 `main.js` | 포털 HTTPS 수신 포트 (기본 `443`) |
@@ -44,6 +46,26 @@ KKuTu는 몇 개의 JSON 파일에서 설정을 읽습니다. 그중 두 개
 | `SSL_OPTIONS` | object | HTTPS 서버 구성 시 `secure.js`에 전달되는 옵션 |
 | `PASS` | string | 관리 페이지(`/gwalli`) 비밀번호, `routes/admin.js`에서 검사 |
 | `ADMIN` | string[] | 관리자 사용자 ID (예: `"discord-123456"`), 관리자 명령·페이지 권한 부여 |
+
+### 테스트 모드
+
+`TEST_SERVERS`에 적힌 게임 서버에는 `ADMIN`과 `TESTER` 계정만 접속할 수 있고, 다른
+사용자에게는 점검 중이라고 안내합니다. 새 버전을 먼저 확인하거나 점검 중에 접속을
+막을 때 사용합니다.
+
+```json
+"TEST_SERVERS": [1],
+"TESTER": ["discord-000000000000000000"]
+```
+
+```bash
+sudo systemctl restart kkutu-game@1   # 서버 1에 적용 (진행 중인 게임은 종료됨)
+```
+
+- 모든 서버를 적으면(`[0, 1]`) 전체 점검이 됩니다. 끄려면 `[]`로 바꾸고 같은 서버를
+  다시 시작합니다.
+- 다른 서버와 같은 데이터베이스를 쓰므로, 테스트 중 얻은 경험치와 돈은 실제로 반영됩니다.
+- 클라이언트 스크립트는 모든 서버가 함께 쓰므로 한 서버에서만 시험할 수 없습니다.
 
 ### Cloudflare 뒤에서 운영하기
 
