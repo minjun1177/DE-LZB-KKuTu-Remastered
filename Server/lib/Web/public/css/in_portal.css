@@ -16,8 +16,12 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+/* Wider than the logo (200px) but taking the same space: a title that wraps pushes the start button down. */
 #holder{
-	width: 200px;
+	margin-left: -50px;
+	margin-right: -50px;
+	width: 300px;
+	white-space: nowrap;
 	text-align: center;
 	text-shadow: 0px 0px 4px #333;
 	font-weight: bold;
