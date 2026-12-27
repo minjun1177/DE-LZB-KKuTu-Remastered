@@ -50,7 +50,10 @@ function updateLanguage(){
 export function setShopItems($docs){
 	for(const lang in Language){
 		Language[lang].SHOP = {};
-		for(const $doc of $docs) Language[lang].SHOP[$doc._id] = [ $doc[`name_${lang}`], $doc[`desc_${lang}`] ];
+		for(const $doc of $docs) {
+			// An item without a translation keeps its Korean text instead of showing a blank name.
+			Language[lang].SHOP[$doc._id] = [ $doc[`name_${lang}`] || $doc[`name_${DEFAULT_LOCALE}`], $doc[`desc_${lang}`] || $doc[`desc_${DEFAULT_LOCALE}`] ];
+		}
 	}
 }
 function getLanguage(locale, page, shop){

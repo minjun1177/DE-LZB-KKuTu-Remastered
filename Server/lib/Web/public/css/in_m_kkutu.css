@@ -144,14 +144,18 @@ iframe{
 	.dialog-bar label{ font-size: 13px; }
 	.dialog-bar button{ float: left; }
 		.dialog-opt{ float: left; width: 100px; }
+	/* A rule name that needs two lines keeps next to its checkbox, and its row grows with it. */
+	.rule-list{ display: flex; flex-wrap: wrap; }
+		.rule-list .dialog-opt{ display: flex; align-items: flex-start; }
+		.rule-list .dialog-opt label{ flex: 1; min-width: 0; }
 	.tail-button{ margin-top: 7px; }
-	/* 모바일 글꼴에서는 규칙 이름이 두 줄로 넘어가 확인 버튼 옆에 붙으므로, 줄바꿈을 막고 버튼을 규칙 목록 아래로 내린다. */
-	#RoomDiag .dialog-opt label, #QuickDiag .dialog-opt label{ white-space: nowrap; letter-spacing: -0.5px; }
+	/* 모바일 글꼴에서도 규칙 이름이 되도록 한 줄에 들어가게 자간을 줄인다. */
+	.rule-list .dialog-opt label{ letter-spacing: -0.5px; }
 	#quickstat{ clear: both; margin-top: 18px; }
 	/* 설정 창의 빈 h4는 들여쓰기 칸이다. 모바일은 줄 높이가 달라 float 위치가 어긋나므로 항상 새 줄 왼쪽에서 시작하게 한다. */
 	#SettingDiag .dialog-bar h4:empty{ clear: left; }
 	#roombtn{ clear: both; margin-top: 18px;}
-	.tail-button button{ float: right; margin-right: 5px; width: 80px; height: 20px; }
+	.tail-button button{ float: right; margin-right: 5px; min-width: 80px; height: 20px; white-space: nowrap; }
 	.dialog .closeBtn{
 		float: right;
 		border-radius: 6px;
@@ -329,13 +333,13 @@ iframe{
 	}
 		.room-user div{ float: left; }
 		.room-user-image{ display: none; }
-		.room-user-stat{ padding: 3px; width: 70px; font-size: 15px; }
+		.room-user-stat{ padding: 3px; width: 92px; font-size: 13px; white-space: nowrap; }
 			.room-user-ready{ text-align: right; font-weight: bold; }
 			.room-user-readied{ color: #3A8BDF; }
 			.room-user-spectate{ color: #8160FF; }
 			.room-user-practice{ color: #E1BA2D; }
 			.room-user-master{ color: #E14E2D; }
-		.room-user-title{ padding-top: 3px; width: calc(100% - 80px); font-size: 15px; }
+		.room-user-title{ padding-top: 3px; width: calc(100% - 102px); font-size: 15px; }
 		.room-user-level{ width: 20px; height: 20px; }
 		.room-user-name{ font-weight: bold; }
 .GameBox{
@@ -704,7 +708,9 @@ iframe{
 		width: 100%;
 		height: 180px;
 	}
-	.cw.game-body{ position: relative; top: -378px; left: 660px; width: 334px; }
+	/* The board leaves no room beside it on a phone, so the scores go below it and the box grows with them. */
+	.cw.game-body{ margin-top: 245px; height: auto; }
+	.GameBox:has(.cw.game-body){ height: auto !important; min-height: 410px; }
 		.game-user{
 			border: 2px solid #DDDDDD;
 			border-radius: 10px;
@@ -733,7 +739,7 @@ iframe{
 	#ResultDiag .dialog-body div{ float: left; }
 		.result-board{
 			width: 100%;
-			height: 260px;
+			height: 250px;
 		}
 			.result-board-item{
 				padding: 5px;
@@ -752,11 +758,11 @@ iframe{
 			}
 				.result-board-rank{ padding-top: 3px; border-radius: 10px; width: 45px; height: 17px; text-align: center; }
 				.result-board-level{ width: 20px; height: 20px; }
-				.result-board-name{ margin-left: 5px; width: calc(100% - 200px); }
+				.result-board-name{ margin-left: 5px; width: calc(100% - 200px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 				.result-board-score{ display: none; }
-				.result-board-reward{ width: 65px; text-align: center; }
+				.result-board-reward{ width: 58px; text-align: center; }
 				.result-board-lvup{
-					width: 65px;
+					width: 72px;
 					height: 20px;
 					color: #2626FF;
 					font-size: 13px;
@@ -764,14 +770,14 @@ iframe{
 					text-shadow: 0px 0px 3px #6DA1FF;
 				}
 					.result-board-lvup i{ float: left; margin-right: 1px; animation: LvUpBlink 1s infinite; }
-					.result-board-lvup div{ padding-top: 3px; }
+					.result-board-lvup div{ padding-top: 3px; white-space: nowrap; }
 		.result-me{
 			padding: 3px;
 			border: 1px solid #CCCCCC;
 			border-radius: 5px;
 			margin: 1px;
 			width: calc(100% - 10px);
-			height: 80px;
+			min-height: 80px;
 			font-size: 13px;
 		}
 			.result-me-score{ width: 50%; color: #3C5FC2; text-align: center; }
