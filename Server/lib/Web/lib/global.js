@@ -111,6 +111,8 @@ var L;
 		function placeExpl(x, y){
 			
 			if(!$expl) return;
+			// Near the right edge the box is squeezed, so measure it from the left edge.
+			$expl.css('left', 0);
 			const w = $expl.outerWidth();
 			const h = $expl.outerHeight();
 			let l = x + 5;

@@ -67,9 +67,9 @@ block Jungle
 	-
 		LANG['explInjeong'] = `<h5>${L('explInjeong')}</h5>\
 			<h5 style='margin-top: 2px; border-top: 1px dashed #444444; padding-top: 2px; color: #BBBBBB;'>${L('explInjeongListTitle')}</h5>\
-			<h5>${locals.KO_INJEONG.map(function(item){ return L('theme_' + item); })}</h5>\
+			<h5>${locals.KO_INJEONG.map(function(item){ return L('theme_' + item); }).join(', ')}</h5>\
 			<h5 style='margin-top: 2px; border-top: 1px dashed #444444; padding-top: 2px; color: #BBBBBB;'>${L('explInjeongListTitle')} (${L('modeEKT')}, ${L('modeESH')})</h5>\
-			<h5>${locals.EN_INJEONG.map(function(item){ return L('theme_' + item); })}</h5>`;
+			<h5>${locals.EN_INJEONG.map(function(item){ return L('theme_' + item); }).join(', ')}</h5>`;
 	
 block Middle
 	- var VERSION = L('version') + " (모바일)";

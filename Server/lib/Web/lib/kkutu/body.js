@@ -2635,7 +2635,7 @@ function setRoomHead($obj, room){
 	// 특수 규칙이 많으면 말줄임표로 잘리므로 전체 목록(과 고른 주제)은 툴팁으로 보여준다.
 	let expl = `<h5>${opts.join(" / ")}</h5>`;
 	if(rule.opts.indexOf("ijp") != -1){
-		expl += `<h5>${room.opts.injpick.map((item) => L[`theme_${item}`])  }</h5>`;
+		expl += `<h5>${room.opts.injpick.map((item) => L[`theme_${item}`]).join(", ")}</h5>`;
 	}
 	$rm.append($("<div>").addClass("expl").html(expl));
 	global.expl($obj);
