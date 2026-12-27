@@ -276,8 +276,9 @@ docker compose up --build
 - The web server proves itself to the game server with a key derived from
   `global.json` (`x-kkutu-web-key`), so both must read the same file and be
   restarted together after an upgrade.
-- Behind Cloudflare, use **DNS only** (grey cloud) — proxying breaks room
-  create/enter — and pick ports from Cloudflare's supported list.
+- Behind Cloudflare's proxy, every public port must be on its supported list and
+  each game server can run only one worker. See
+  [Behind Cloudflare](./CONFIGURATION.md#behind-cloudflare).
 - `global.json` and `auth.json` are **not** committed. You must create them
   (templates ship in the repo). See [CONFIGURATION.md](./CONFIGURATION.md).
 - Bots other than cheat-bots require a minimum `hit` value in the word tables to

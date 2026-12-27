@@ -45,6 +45,25 @@ KKuTu는 몇 개의 JSON 파일에서 설정을 읽습니다. 그중 두 개
 | `PASS` | string | 관리 페이지(`/gwalli`) 비밀번호, `routes/admin.js`에서 검사 |
 | `ADMIN` | string[] | 관리자 사용자 ID (예: `"discord-123456"`), 관리자 명령·페이지 권한 부여 |
 
+### Cloudflare 뒤에서 운영하기
+
+Cloudflare 프록시는 [정해진 포트](https://developers.cloudflare.com/fundamentals/reference/network-ports/)만
+통과시킵니다. HTTPS 포트는 443, 2053, 2083, 2087, 2096, 8443이며, **워커가 1개씩**인
+게임 서버 2개를 운영할 수 있습니다. (방 포트는 연속된 번호를 쓰지만 이 포트들은 연속되지 않습니다)
+
+| 공개 포트 | 용도 | 설정 |
+|-----------|------|------|
+| 443 | 웹 | `KKT_PORTAL_HTTPS_PORT` (443을 이 포트로 전달) |
+| 2053, 2087 | 서버 0, 1의 로비 | `"MAIN_PORTS": [2053, 2087]` |
+| 2083, 2096 | 서버 0, 1의 방 | `"ROOM_PORTS": [2083, 2096]` |
+
+- `IS_SECURED`와 `WAF`를 `true`로 하고, `SSL_OPTIONS`에
+  [Cloudflare Origin CA 인증서](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/)를
+  지정합니다. 경로는 `Server/` 기준입니다.
+- SSL/TLS 모드는 **Full (strict)** 를 사용합니다. Flexible은 443 포트에서만 동작합니다.
+- `WAF`는 `CF-Connecting-IP` 헤더를 신뢰하므로, 이 포트에는
+  [Cloudflare IP](https://www.cloudflare.com/ips/)만 접속할 수 있게 하세요.
+
 ### 데이터베이스
 
 | 키 | 타입 | 의미 |

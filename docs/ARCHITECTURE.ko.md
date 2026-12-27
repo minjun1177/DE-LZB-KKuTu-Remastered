@@ -271,8 +271,10 @@ docker compose up --build
 - 웹 서버는 `global.json`에서 만든 키(`x-kkutu-web-key`)로 게임 서버에 자신을
   증명합니다. 두 서버가 같은 파일을 읽어야 하며, 업그레이드 후에는 함께 다시
   시작해야 합니다.
-- Cloudflare 뒤에서는 **DNS only**(회색 구름)를 사용하세요 — 프록시는 방
-  생성/입장을 깨뜨립니다 — 그리고 Cloudflare가 지원하는 포트를 선택하세요.
+- Cloudflare 프록시 뒤에서는 공개 포트가 모두 지원 목록에 있어야 하고, 게임
+  서버마다 워커를 1개만 띄울 수 있습니다.
+  [Cloudflare 뒤에서 운영하기](./CONFIGURATION.ko.md#cloudflare-뒤에서-운영하기)를
+  참고하세요.
 - `global.json`과 `auth.json`은 **커밋되지 않습니다.** 직접 생성해야 합니다
   (템플릿은 레포에 포함). [CONFIGURATION.ko.md](./CONFIGURATION.ko.md) 참고.
 - 사기 봇을 제외한 봇은 단어 테이블에 최소 `hit` 값이 있어야 정상 동작합니다.

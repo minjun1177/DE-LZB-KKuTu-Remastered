@@ -116,7 +116,7 @@ Configuration files live in `Server/lib/sub/` and are not tracked by git. See [`
 | `KKT_SESSION_SECRET` | None | Session secret key taking precedence over `SESSION_SECRET` |
 | `REDIS_URL` | `redis://127.0.0.1:6379` | Redis URL |
 
-**Cloudflare:** Game ports are not proxied, so set the DNS status to `DNS only`.
+**Cloudflare:** The proxy only passes [certain ports](https://developers.cloudflare.com/fundamentals/reference/network-ports/). See [Behind Cloudflare](docs/CONFIGURATION.md#behind-cloudflare).
 
 ---
 

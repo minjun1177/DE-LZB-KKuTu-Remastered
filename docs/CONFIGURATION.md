@@ -45,6 +45,25 @@ The core runtime config, loaded by `lib/const.js`, `lib/Web/db.js`,
 | `PASS` | string | Password for the admin page (`/gwalli`), checked in `routes/admin.js` |
 | `ADMIN` | string[] | Admin user IDs (e.g. `"discord-123456"`); grants admin commands & page |
 
+### Behind Cloudflare
+
+Cloudflare's proxy only passes [certain ports](https://developers.cloudflare.com/fundamentals/reference/network-ports/).
+Its HTTPS ports are 443, 2053, 2083, 2087, 2096 and 8443, which is enough for two
+game servers with **one worker each** (room ports are consecutive, these are not):
+
+| Public port | Use | Setting |
+|-------------|-----|---------|
+| 443 | Web | `KKT_PORTAL_HTTPS_PORT` (forward 443 to it) |
+| 2053, 2087 | Lobby of server 0, 1 | `"MAIN_PORTS": [2053, 2087]` |
+| 2083, 2096 | Rooms of server 0, 1 | `"ROOM_PORTS": [2083, 2096]` |
+
+- Set `IS_SECURED` and `WAF` to `true`, and point `SSL_OPTIONS` at a
+  [Cloudflare Origin CA certificate](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/).
+  Paths are relative to `Server/`.
+- Use the SSL/TLS mode **Full (strict)**. Flexible only works on port 443.
+- `WAF` trusts the `CF-Connecting-IP` header, so let only
+  [Cloudflare's addresses](https://www.cloudflare.com/ips/) reach these ports.
+
 ### Database
 
 | Key | Type | Meaning |
