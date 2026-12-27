@@ -135,6 +135,7 @@ export async function startStack({ libDir = process.env.KKUTU_LIB_DIR || DEFAULT
 	process.once('exit', stopNow);
 	const stack = {
 		webUrl: `http://127.0.0.1:${webPort}`,
+		redisUrl: `redis://127.0.0.1:${redisPort}`,
 		lobbyPort, roomPort, webPort, root, lib, sql, output, stop,
 		errorLog: () => { try{ return fs.readFileSync(path.join(root, 'KKUTU_ERROR.log'), 'utf8'); }catch{ return ''; } },
 		async restartRedis(){

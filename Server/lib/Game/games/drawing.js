@@ -16,8 +16,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { setTimeout as sleep } from 'node:timers/promises';
 import * as Const from '../../const.js';
-import * as Lizard from '../../sub/lizard.js';
 
 let DB;
 let DIC;
@@ -26,17 +26,12 @@ export function init(_DB, _DIC){
 	DB = _DB;
 	DIC = _DIC;
 }
-export function getTitle(){
-	const R = new Lizard.Tail();
-	const my = this;
-
-	my.game.done = [];
-	setTimeout(() => {
-		R.go("①②③④⑤⑥⑦⑧⑨⑩");
-	}, 500);
-	return R;
+export async function getTitle(){
+	this.game.done = [];
+	await sleep(500);
+	return "①②③④⑤⑥⑦⑧⑨⑩";
 }
-export function roundReady(){
+export async function roundReady(){
 	const my = this;
 	const ijl = my.opts.injpick.length;
 
@@ -57,30 +52,30 @@ export function roundReady(){
 	my.game.fullImageString = ""
 	if(my.game.round <= my.round){
 		my.game.theme = my.opts.injpick[Math.floor(Math.random() * ijl)];
-		getAnswer.call(my, my.game.theme).then(($ans) => {
-			if(!my.game.done) return;
-			if(!my.gaming) return;
+		const $ans = await getAnswer.call(my, my.game.theme);
+		
+		if(!my.game.done) return;
+		if(!my.gaming) return;
 
-			// 주제에 맞는 문제가 더 없으면(모두 출제됨 등) 게임을 끝낸다. (null 접근으로 서버가 죽던 문제)
-			if(!$ans || !$ans._id){
-				my.game.round = my.round;
-				my.roundEnd();
-				return;
-			}
-			my.game.late = false;
-			my.game.answer = $ans;
-			my.game.done.push($ans._id);
-			$ans.mean = ($ans.mean.length > 20) ? $ans.mean : getConsonants($ans._id, Math.round($ans._id.length / 2));
-			my.game.hint = getHint($ans, my.game.theme);
-			my.game.painter = (my.game.firstWinner ? my.game.firstWinner  : my.game.seq[getRandomIntInclusive(0, my.game.seq.length - 1)]);
-			my.game.firstWinner = null;
-			my.byMaster('roundReady', {
-				round: my.game.round,
-				theme: my.game.theme,
-				painter: my.game.painter
-			}, true);
-			setTimeout(my.turnStart, 2400);
-		});
+		// 주제에 맞는 문제가 더 없으면(모두 출제됨 등) 게임을 끝낸다. (null 접근으로 서버가 죽던 문제)
+		if(!$ans || !$ans._id){
+			my.game.round = my.round;
+			my.roundEnd();
+			return;
+		}
+		my.game.late = false;
+		my.game.answer = $ans;
+		my.game.done.push($ans._id);
+		$ans.mean = ($ans.mean.length > 20) ? $ans.mean : getConsonants($ans._id, Math.round($ans._id.length / 2));
+		my.game.hint = getHint($ans, my.game.theme);
+		my.game.painter = (my.game.firstWinner ? my.game.firstWinner  : my.game.seq[getRandomIntInclusive(0, my.game.seq.length - 1)]);
+		my.game.firstWinner = null;
+		my.byMaster('roundReady', {
+			round: my.game.round,
+			theme: my.game.theme,
+			painter: my.game.painter
+		}, true);
+		setTimeout(my.turnStart, 2400);
 	}else{
 		my.roundEnd();
 	}
@@ -254,13 +249,12 @@ function getHint($ans, theme){
 
 	return R;
 }
-function getAnswer(theme, nomean){
+async function getAnswer(theme){
 	const my = this;
-	const R = new Lizard.Tail();
 	if(my.rule.lang == 'ko') {
 		const args = [ [ '_id', { $nin: my.game.done } ] ];
 
-		args.push([ 'theme', new RegExp(`(,|^)(${theme  })(,|$)`) ]);
+		args.push([ 'theme', new RegExp(`(,|^)(${theme})(,|$)`) ]);
 		args.push([ 'type', Const.KOR_GROUP ]);
 		args.push([ 'flag', { $lte: 7 } ]);
 		if (!my.opts.unlimited) {
@@ -272,26 +266,11 @@ function getAnswer(theme, nomean){
 				args.push([ 'length(_id)', { $lte: 10}]);
 			}
 		}
-		DB.kkutu['ko'].find.apply(my, args).on(($res) => {
-			if(!$res) return R.go(null);
-			let len = $res.length;
-
-			if (!len) return R.go(null);
-			do{
-				const pick = Math.floor(Math.random() * len);
-				if($res[pick]._id.length >= 2) if($res[pick].type == "INJEONG" || $res[pick].mean.length >= 0){
-					return R.go($res[pick]);
-				}
-				$res.splice(pick, 1);
-				len--;
-			}while(len > 0);
-			R.go(null);
-		});
-		return R;
+		return pickAnswer(await DB.kkutu['ko'].find(...args).run());
 	} else if(my.rule.lang == 'en') {
 		const args = [ [ '_id', { $nin: my.game.done } ] ];
 
-		args.push([ 'theme', new RegExp(`(,|^)(${theme  })(,|$)`) ]);
+		args.push([ 'theme', new RegExp(`(,|^)(${theme})(,|$)`) ]);
 		if (!my.opts.unlimited) {
 			if (!my.opts.short) {
 				args.push([ 'length(_id)', { $gte: 4}]);
@@ -301,21 +280,12 @@ function getAnswer(theme, nomean){
 				args.push([ 'length(_id)', { $lte: 8}]);
 			}
 		}
-		DB.kkutu['en'].find.apply(my, args).on(($res) => {
-			if(!$res) return R.go(null);
-			let len = $res.length;
-
-			if(!len) return R.go(null);
-			do{
-				const pick = Math.floor(Math.random() * len);
-				if($res[pick]._id.length >= 2) if($res[pick].type == "INJEONG" || $res[pick].mean.length >= 0){
-					return R.go($res[pick]);
-				}
-				$res.splice(pick, 1);
-				len--;
-			}while(len > 0);
-			R.go(null);
-		});
-		return R;
+		return pickAnswer(await DB.kkutu['en'].find(...args).run());
 	}
+}
+// 두 글자 이상인 단어 하나를 무작위로 고른다. 없으면 null
+function pickAnswer(list){
+	const candidates = list.filter(({ _id, type, mean }) => _id.length >= 2 && (type == "INJEONG" || mean.length >= 0));
+	
+	return candidates[Math.floor(Math.random() * candidates.length)] || null;
 }

@@ -16,11 +16,11 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-import File from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
 import MainDB from '../db.js';
+import { background } from '../../sub/collection.js';
 import GLOBAL from '../../sub/global.json' with { type: 'json' };
 import * as JLog from '../../sub/jjlog.js';
-import * as Lizard from '../../sub/lizard.js';
 import { isInternalIp } from '../../sub/webinit.js';
 
 export function run(Server, page){
@@ -31,118 +31,85 @@ Server.get("/gwalli", (req, res) => {
 	req.session.admin = true;
 	page(req, res, "gwalli");
 });
-Server.get("/gwalli/injeong", (req, res) => {
+Server.get("/gwalli/injeong", async (req, res) => {
 	if(!checkAdmin(req, res)) return;
 	
-	MainDB.kkutu_injeong.find([ 'theme', { $not: "~" } ]).limit(100).on(($list) => {
-		res.send({ list: $list });
-	});
+	res.send({ list: await MainDB.kkutu_injeong.find([ 'theme', { $not: "~" } ]).limit(100).run() });
 });
-Server.get("/gwalli/gamsi", (req, res) => {
+Server.get("/gwalli/gamsi", async (req, res) => {
 	if(!checkAdmin(req, res)) return;
 	
-	MainDB.users.findOne([ '_id', req.query.id ]).limit([ 'server', true ]).on(($u) => {
-		if(!$u) return res.sendStatus(404);
-		const data = { _id: $u._id, server: $u.server };
-		
-		MainDB.session.findOne([ 'profile.id', $u._id ]).limit([ 'profile', true ]).on(($s) => {
-			if($s) data.title = $s.profile.title || $s.profile.name;
-			res.send(data);
-		});
-	});
+	const $u = await MainDB.users.findOne([ '_id', req.query.id ]).limit([ 'server', true ]).run();
+	
+	if(!$u) return res.sendStatus(404);
+	const data = { _id: $u._id, server: $u.server };
+	const $s = await MainDB.session.findOne([ 'profile.id', $u._id ]).limit([ 'profile', true ]).run();
+	
+	if($s) data.title = $s.profile.title || $s.profile.name;
+	res.send(data);
 });
-Server.get("/gwalli/users", (req, res) => {
+Server.get("/gwalli/users", async (req, res) => {
 	if(!checkAdmin(req, res)) return;
 	
 	if(req.query.name){
-		MainDB.session.find([ 'profile.title', req.query.name ]).on(($u) => {
-			if($u) return onSession($u);
-			MainDB.session.find([ 'profile.name', req.query.name ]).on(($u) => {
-				if($u) return onSession($u);
-				res.sendStatus(404);
-			});
-		});
+		const $sessions = await MainDB.session.find([ 'profile.title', req.query.name ]).run();
+		// 한 사람이 여러 번 접속했어도 한 번만 조회한다. (목록의 자리는 null로 남긴다)
+		const seen = new Set();
+		
+		res.send({ list: await Promise.all($sessions.map(({ profile: { id } }) => {
+			if(!id || seen.has(id)) return null;
+			seen.add(id);
+			return MainDB.users.findOne([ '_id', id ]).run();
+		})) });
 	}else{
-		MainDB.users.findOne([ '_id', req.query.id ]).on(($u) => {
-			if($u) return res.send({ list: [ $u ] });
-			res.sendStatus(404);
-		});
-	}
-	function onSession(list){
-		const board = {};
+		const $u = await MainDB.users.findOne([ '_id', req.query.id ]).run();
 		
-		Lizard.all(list.map((v) => {
-			if(board[v.profile.id]) return null;
-			else{
-				board[v.profile.id] = true;
-				return getProfile(v.profile.id);
-			}
-		})).then((data) => {
-			res.send({ list: data });
-		});
-	}
-	function getProfile(id){
-		const R = new Lizard.Tail();
-		
-		if(id) MainDB.users.findOne([ '_id', id ]).on(($u) => {
-			R.go($u);
-		}); else R.go(null);
-		return R;
+		if($u) res.send({ list: [ $u ] });
+		else res.sendStatus(404);
 	}
 });
-Server.get("/gwalli/kkutudb/:word", (req, res) => {
+Server.get("/gwalli/kkutudb/:word", async (req, res) => {
 	if(!checkAdmin(req, res)) return;
 	
 	const TABLE = MainDB.kkutu[req.query.lang];
 	
-	if(!TABLE) return res.sendStatus(400);
-	if(!TABLE.findOne) return res.sendStatus(400);
-	TABLE.findOne([ '_id', req.params.word ]).on(($doc) => {
-		res.send($doc);
-	});
+	if(!TABLE || !TABLE.findOne) return res.sendStatus(400);
+	res.send(await TABLE.findOne([ '_id', req.params.word ]).run());
 });
-Server.get("/gwalli/kkututheme", (req, res) => {
+Server.get("/gwalli/kkututheme", async (req, res) => {
 	if(!checkAdmin(req, res)) return;
 	
 	const TABLE = MainDB.kkutu[req.query.lang];
 	let themeReg;
 	
-	if(!TABLE) return res.sendStatus(400);
-	if(!TABLE.find) return res.sendStatus(400);
+	if(!TABLE || !TABLE.find) return res.sendStatus(400);
 	try{
 		themeReg = new RegExp(req.query.theme);
-	}catch(e){
+	}catch{
 		return res.sendStatus(400);
 	}
-	TABLE.find([ 'theme', themeReg ]).limit([ '_id', true ]).on(($docs) => {
-		res.send({ list: $docs.map(v => v._id) });
-	});
+	const $docs = await TABLE.find([ 'theme', themeReg ]).limit([ '_id', true ]).run();
+	
+	res.send({ list: $docs.map((v) => v._id) });
 });
-Server.get("/gwalli/kkutuhot", (req, res) => {
+Server.get("/gwalli/kkutuhot", async (req, res) => {
 	if(!checkAdmin(req, res)) return;
 	
-	File.readFile(GLOBAL.KKUTUHOT_PATH, (err, file) => {
-		let data = {};
-		
-		if(!err){
-			try{ data = JSON.parse(file.toString()); }catch(e){ data = {}; }
-		}
-		
-		parseKKuTuHot().then(($kh) => {
-			res.send({ prev: data, data: $kh });
-		});
-	});
+	let prev = {};
+	
+	try{
+		prev = JSON.parse(await readFile(GLOBAL.KKUTUHOT_PATH, 'utf8'));
+	}catch{
+		// 아직 저장한 적이 없다.
+	}
+	res.send({ prev, data: await parseKKuTuHot() });
 });
-Server.get("/gwalli/shop/:key", (req, res) => {
+Server.get("/gwalli/shop/:key", async (req, res) => {
 	if(!checkAdmin(req, res)) return;
 	
 	const q = (req.params.key == "~ALL") ? undefined : [ '_id', req.params.key ];
 	
-	MainDB.kkutu_shop.find(q).on(($docs) => {
-		MainDB.kkutu_shop_desc.find(q).on(($desc) => {
-			res.send({ goods: $docs, desc: $desc });
-		});
-	});
+	res.send({ goods: await MainDB.kkutu_shop.find(q).run(), desc: await MainDB.kkutu_shop_desc.find(q).run() });
 });
 Server.post("/gwalli/injeong", (req, res) => {
 	if(!checkAdmin(req, res)) return;
@@ -165,7 +132,7 @@ Server.post("/gwalli/injeong", (req, res) => {
 				}, i * 1000, v._id.replace(/[^가-힣0-9]/g, ""), w);
 			});
 		}else{
-			MainDB.kkutu_injeong.update([ '_id', v._origin ]).set([ 'theme', "~" ]).on();
+			MainDB.kkutu_injeong.update([ '_id', v._origin ]).set([ 'theme', "~" ]).send();
 		}
 	});
 	res.sendStatus(200);
@@ -185,28 +152,14 @@ function onKKuTuDB(req, res){
 	if(!TABLE.insert) return res.sendStatus(400);
 	
 	noticeAdmin(req, theme, list.length);
-	list.forEach((item) => {
-		if(!item) return;
-		item = item.trim();
-		if(!item.length) return;
-		TABLE.findOne([ '_id', item ]).on(($doc) => {
-			if(!$doc) return TABLE.insert([ '_id', item ], [ 'type', "INJEONG" ], [ 'theme', theme ], [ 'mean', "＂1＂" ], [ 'flag', 2 ]).on();
-			const means = $doc.mean.split(/＂[0-9]+＂/g).slice(1);
-			const len = means.length;
-			
-			if($doc.theme.indexOf(theme) == -1){
-				$doc.type += ",INJEONG";
-				$doc.theme += `,${theme}`;
-				$doc.mean += `＂${len+1}＂`;
-				TABLE.update([ '_id', item ]).set([ 'type', $doc.type ], [ 'theme', $doc.theme ], [ 'mean', $doc.mean ]).on();
-			}else{
-				JLog.warn(`Word '${item}' already has the theme '${theme}'!`);
-			}
-		});
-	});
+	for(const item of list){
+		const word = item.trim();
+		
+		if(word) background(addTheme(TABLE, word, theme));
+	}
 	if(!req.body.nof) res.sendStatus(200);
 }
-Server.post("/gwalli/kkutudb/:word", (req, res) => {
+Server.post("/gwalli/kkutudb/:word", async (req, res) => {
 	if(!checkAdmin(req, res)) return;
 	if(req.body.pw != GLOBAL.PASS) return res.sendStatus(400);
 	const TABLE = MainDB.kkutu[req.body.lang];
@@ -222,33 +175,23 @@ Server.post("/gwalli/kkutudb/:word", (req, res) => {
 	if(!TABLE.upsert) return res.sendStatus(400);
 	
 	noticeAdmin(req, data._id);
-	if(data.mean == ""){
-		TABLE.remove([ '_id', data._id ]).on(($res) => {
-			res.send($res.toString());
-		});
-	}else{
-		TABLE.upsert([ '_id', data._id ]).set([ 'flag', data.flag ], [ 'type', data.type ], [ 'theme', data.theme ], [ 'mean', data.mean ]).on(($res) => {
-			res.send($res.toString());
-		});
-	}
+	if(data.mean == "") await TABLE.remove([ '_id', data._id ]).run();
+	else await TABLE.upsert([ '_id', data._id ]).set([ 'flag', data.flag ], [ 'type', data.type ], [ 'theme', data.theme ], [ 'mean', data.mean ]).run();
+	res.send("");
 });
-Server.post("/gwalli/kkutuhot", (req, res) => {
+Server.post("/gwalli/kkutuhot", async (req, res) => {
 	if(!checkAdmin(req, res)) return;
 	if(req.body.pw != GLOBAL.PASS) return res.sendStatus(400);
 	
 	noticeAdmin(req);
-	parseKKuTuHot().then(($kh) => {
-		const obj = {};
-		
-		for(const i in $kh){
-			for(const j in $kh[i]){
-				obj[$kh[i][j]._id] = $kh[i][j].hit;
-			}
-		}
-		File.writeFile(GLOBAL.KKUTUHOT_PATH, JSON.stringify(obj), (err) => {
-			res.send(err);
-		});
-	});
+	const hits = (await parseKKuTuHot()).flat().map(({ _id, hit }) => [ _id, hit ]);
+	
+	try{
+		await writeFile(GLOBAL.KKUTUHOT_PATH, JSON.stringify(Object.fromEntries(hits)));
+		res.send(null);
+	}catch(err){
+		res.send(err);
+	}
 });
 Server.post("/gwalli/users", (req, res) => {
 	if(!checkAdmin(req, res)) return;
@@ -258,7 +201,7 @@ Server.post("/gwalli/users", (req, res) => {
 	
 	if(!list) return res.sendStatus(400);
 	list.forEach((item) => {
-		MainDB.users.upsert([ '_id', item._id ]).set(item).on();
+		MainDB.users.upsert([ '_id', item._id ]).set(item).send();
 	});
 	res.sendStatus(200);
 });
@@ -277,12 +220,25 @@ Server.post("/gwalli/shop", (req, res) => {
 		return res.sendStatus(400);
 	}
 	list.forEach((item) => {
-		MainDB.kkutu_shop.upsert([ '_id', item._id ]).set(item.core).on();
-		MainDB.kkutu_shop_desc.upsert([ '_id', item._id ]).set(item.text).on();
+		MainDB.kkutu_shop.upsert([ '_id', item._id ]).set(item.core).send();
+		MainDB.kkutu_shop_desc.upsert([ '_id', item._id ]).set(item.text).send();
 	});
 	res.sendStatus(200);
 });
 
+}
+async function addTheme(TABLE, word, theme){
+	const $doc = await TABLE.findOne([ '_id', word ]).run();
+	
+	if(!$doc) return TABLE.insert([ '_id', word ], [ 'type', "INJEONG" ], [ 'theme', theme ], [ 'mean', "＂1＂" ], [ 'flag', 2 ]).run();
+	if($doc.theme.includes(theme)) return JLog.warn(`Word '${word}' already has the theme '${theme}'!`);
+	const count = $doc.mean.split(/＂[0-9]+＂/g).length;
+	
+	await TABLE.update([ '_id', word ]).set(
+		[ 'type', `${$doc.type},INJEONG` ],
+		[ 'theme', `${$doc.theme},${theme}` ],
+		[ 'mean', `${$doc.mean}＂${count}＂` ]
+	).run();
 }
 function parseList(text){
 	let list;
@@ -314,25 +270,12 @@ function checkAdmin(req, res){
 	}
 	return true;
 }
+/** The most used words: all, three letters, injeong only, English */
 function parseKKuTuHot(){
-	const R = new Lizard.Tail();
-		
-	Lizard.all([
-		query(`SELECT * FROM kkutu_ko WHERE hit > 0 ORDER BY hit DESC LIMIT 50`),
-		query(`SELECT * FROM kkutu_ko WHERE _id ~ '^...$' AND hit > 0 ORDER BY hit DESC LIMIT 50`),
-		query(`SELECT * FROM kkutu_ko WHERE type = 'INJEONG' AND hit > 0 ORDER BY hit DESC LIMIT 50`),
-		query(`SELECT * FROM kkutu_en WHERE hit > 0 ORDER BY hit DESC LIMIT 50`)
-	]).then(($docs) => {
-		R.go($docs);
-	});
-	function query(q){
-		const R = new Lizard.Tail();
-		
-		MainDB.kkutu['ko'].direct(q, (err, $docs) => {
-			if(err) return JLog.error(err.toString());
-			R.go($docs.rows);
-		});
-		return R;
-	}
-	return R;
+	return Promise.all([
+		`SELECT * FROM kkutu_ko WHERE hit > 0 ORDER BY hit DESC LIMIT 50`,
+		`SELECT * FROM kkutu_ko WHERE _id ~ '^...$' AND hit > 0 ORDER BY hit DESC LIMIT 50`,
+		`SELECT * FROM kkutu_ko WHERE type = 'INJEONG' AND hit > 0 ORDER BY hit DESC LIMIT 50`,
+		`SELECT * FROM kkutu_en WHERE hit > 0 ORDER BY hit DESC LIMIT 50`
+	].map((sql) => MainDB.kkutu['ko'].direct(sql)));
 }

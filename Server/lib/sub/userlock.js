@@ -14,34 +14,30 @@
 const LOCKS = {};
 const LOCK_TIMEOUT = 10000;
 
-export function run(uid, res, task){
-	const run = function(){
-		let released = false;
-		// 응답이 끝나지 않는 경우(DB 오류 등)에도 영원히 잠기지 않도록 한다.
-		const timer = setTimeout(release, LOCK_TIMEOUT);
-
-		function release(){
-			if(released) return;
-			released = true;
-			clearTimeout(timer);
-			const queue = LOCKS[uid];
-			if(queue && queue.length) queue.shift()();
-			else delete LOCKS[uid];
+/** Resolves when it is this request's turn. The lock is released once the response has ended. */
+export function acquire(uid, res){
+	return new Promise((resolve) => {
+		const start = () => {
+			let released = false;
+			// 응답이 끝나지 않는 경우(DB 오류 등)에도 영원히 잠기지 않도록 한다.
+			const timer = setTimeout(release, LOCK_TIMEOUT);
+			
+			res.once('finish', release);
+			res.once('close', release);
+			resolve();
+			function release(){
+				if(released) return;
+				released = true;
+				clearTimeout(timer);
+				if(LOCKS[uid].length) LOCKS[uid].shift()();
+				else delete LOCKS[uid];
+			}
+		};
+		
+		if(LOCKS[uid]) LOCKS[uid].push(start);
+		else{
+			LOCKS[uid] = [];
+			start();
 		}
-
-		res.once('finish', release);
-		res.once('close', release);
-		try{
-			task();
-		}catch(e){
-			release();
-			throw e;
-		}
-	};
-
-	if(LOCKS[uid]) LOCKS[uid].push(run);
-	else{
-		LOCKS[uid] = [];
-		run();
-	}
+	});
 }

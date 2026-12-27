@@ -17,7 +17,7 @@
  */
 
 import * as Const from '../../const.js';
-import * as Lizard from '../../sub/lizard.js';
+import { background, ignoreDatabaseError } from '../../sub/collection.js';
 import * as Input from './_input.js';
 let DB;
 let DIC;
@@ -53,20 +53,12 @@ export function init(_DB, _DIC){
 	DB = _DB;
 	DIC = _DIC;
 }
-export function getTitle(){
-	const R = new Lizard.Tail();
+export async function getTitle(){
 	const my = this;
 	const l = my.rule;
 	let eng, ja;
 	
-	if(!l){
-		R.go("undefinedd");
-		return R;
-	}
-	if(!l.lang){
-		R.go("undefinedd");
-		return R;
-	}
+	if(!l || !l.lang) return "undefinedd";
 	const EXAMPLE = Const.EXAMPLE_TITLE[l.lang];
 	my.game.dic = {};
 	
@@ -80,66 +72,29 @@ export function getTitle(){
 			// falls through
 		case 'KSH':
 			ja = 44032 + 588 * Math.floor(Math.random() * 18);
-			eng = `^[\\u${ja.toString(16)  }-\\u${(ja + 587).toString(16)  }]`;
+			eng = `^[\\u${ja.toString(16)}-\\u${(ja + 587).toString(16)}]`;
 			break;
 		case 'KAP':
 			ja = 44032 + 588 * Math.floor(Math.random() * 18);
-			eng = `[\\u${ja.toString(16)  }-\\u${(ja + 587).toString(16)  }]$`;
+			eng = `[\\u${ja.toString(16)}-\\u${(ja + 587).toString(16)}]$`;
 			break;
 	}
-	function tryTitle(h){
-		if(h > 50){
-			R.go(EXAMPLE);
-			return;
-		}
-		DB.kkutu[l.lang].find(
-			[ '_id', new RegExp(`${eng  }.{${Math.max(1, my.round - 1)  }}$`) ],
-			// [ 'hit', { '$lte': h } ],
+	// 결과가 없으면 최대 다섯 번까지 다시 찾는다.
+	for(let tries=0; tries<5; tries++){
+		const $md = await DB.kkutu[l.lang].find(
+			[ '_id', new RegExp(`${eng}.{${Math.max(1, my.round - 1)}}$`) ],
 			(l.lang == "ko") ? [ 'type', Const.KOR_GROUP ] : [ '_id', Const.ENG_ID ]
-			// '$where', eng+"this._id.length == " + Math.max(2, my.round) + " && this.hit <= " + h
-		).limit(20).on(($md) => {
-			let list;
-			
-			if($md.length){
-				list = shuffle($md);
-				checkTitle(list.shift()._id).then(onChecked);
-			
-				function onChecked(v){
-					if(v) R.go(v);
-					else if(list.length) checkTitle(list.shift()._id).then(onChecked);
-					else R.go(EXAMPLE);
-				}
-			}else{
-				tryTitle(h + 10);
-			}
-		});
-	}
-	function checkTitle(title){
-		const R = new Lizard.Tail();
-		let i;
-		const list = [];
+		).limit(20).run();
 		
-		/* ���ϰ� �ʹ� �ɸ��ٸ� �ּ��� Ǯ��. <-- ? 아마도 부하가 걸리면 주석을 풀자로 기억
-		R.go(true);
-		return R;
-		*/
-		if(title == null){
-			R.go(EXAMPLE);
-		}else{
-			const len = title.length;
-			for(i=0; i<len; i++) list.push(getAuto.call(my, title[i], getSubChar.call(my, title[i]), 1));
-			
-			Lizard.all(list).then((res) => {
-				for(i in res) if(!res[i]) return R.go(EXAMPLE);
-				
-				return R.go(title);
-			});
-		}
-		return R;
+		if($md.length) return checkTitle(shuffle($md)[0]._id);
 	}
-	tryTitle(10);
-	
-	return R;
+	return EXAMPLE;
+	// 모든 글자로 시작하는(또는 끝나는) 단어가 있어야 제시어로 쓸 수 있다.
+	async function checkTitle(title){
+		const res = await Promise.all(Array.from(title, (char) => getAuto.call(my, char, getSubChar.call(my, char), 1)));
+		
+		return res.every(Boolean) ? title : EXAMPLE;
+	}
 }
 export function roundReady(){
 	const my = this;
@@ -199,7 +154,7 @@ export function turnStart(force){
 		my.readyRobot(si);
 	}
 }
-export function turnEnd(){
+export async function turnEnd(){
 	const my = this;
 	let score;
 	
@@ -215,18 +170,18 @@ export function turnEnd(){
 		score = Const.getPenalty(my.game.chain, target.game.score);
 		target.game.score += score;
 	}
-	getAuto.call(my, my.game.char, my.game.subChar, 0).then((w) => {
-		my.byMaster('turnEnd', {
-			ok: false,
-			target: target ? target.id : null,
-			score,
-			hint: w
-		}, true);
-		my.game._rrt = setTimeout(my.roundReady, 3000);
-	});
 	clearTimeout(my.game.robotTimer);
+	const hint = await getAuto.call(my, my.game.char, my.game.subChar, 0);
+	
+	my.byMaster('turnEnd', {
+		ok: false,
+		target: target ? target.id : null,
+		score,
+		hint
+	}, true);
+	my.game._rrt = setTimeout(my.roundReady, 3000);
 }
-export function submit(client, text){
+export async function submit(client, text){
 	const my = this;
 	const tv = (new Date()).getTime();
 	const mgt = my.game.seq[my.game.turn];
@@ -277,123 +232,81 @@ export function submit(client, text){
 	
 	const l = my.rule.lang;
 	my.game.loading = true;
-	function onDB($doc){
-		if(!my.game.chain) return;
-		const preChar = getChar.call(my, text);
-		const preSubChar = getSubChar.call(my, preChar);
-		const firstMove = my.game.chain.length < 1; // my.game.chain.length는 체인 횟수인듯
-		
-		function preApproved(){
-			function approved(){
-				if(my.game.late) return;
-				if(!my.game.chain) return;
-				if(!my.game.dic) return;
-				
-				my.game.loading = false;
-				my.game.late = true;
-				clearTimeout(my.game.turnTimer);
-				const t = tv - my.game.turnAt;
-				const score = my.getScore(text, t);
-				my.game.dic[text] = (my.game.dic[text] || 0) + 1;
-				my.game.chain.push(text);
-				my.game.roundTime -= t;
-				my.game.char = preChar;
-				my.game.subChar = preSubChar;
-				client.game.score += score;
-				
-				let mean, theme, wc, baby;
-				if($doc){
-					mean = $doc.mean;
-					theme = $doc.theme;
-					wc = $doc.type;
-					baby = $doc.baby;
-				}
-				
-				client.publish('turnEnd', {
-					ok: true,
-					value: escapeHTML(text),
-					mean,
-					theme,
-					wc,
-					score,
-					bonus: (my.game.mission === true) ? score - my.getScore(text, t, true) : 0,
-					baby
-				}, true);
-				if(my.game.mission === true){
-					my.game.mission = getMission(my.rule.lang, my.opts.easymission, my.opts.mission);
-				}
-				setTimeout(my.turnNext, my.game.turnTime / 6);
-				if(!client.robot){
-					client.invokeWordPiece(text, 1);
-					if($doc && !$doc._nickname) DB.kkutu[l].update([ '_id', text ]).set([ 'hit', $doc.hit + 1 ]).on();
-				}
-			}
-			// 첫턴 혹은 매너, 비사전 아님 lzb - 모를땐 기능이라 우기면 됨
-			if(firstMove || my.opts.manner) getAuto.call(my, preChar, preSubChar, 1).then((w) => {
-				if(w) approved();
-				else{
-					my.game.loading = false;
-					client.publish('turnError', { code: firstMove ? 402 : 403, value: escapeHTML(text) }, true);
-					if(client.robot){
-						my.readyRobot(client);
-					}
-				}
-			});
-			else approved();
-		}
-		function denied(code){
+	let $doc = await DB.kkutu[l].findOne([ '_id', text ],
+		(l == "ko") ? [ 'type', Const.KOR_GROUP ] : [ '_id', Const.ENG_ID ]
+	).run();
+	if(!my.game.chain) return;
+	const preChar = getChar.call(my, text);
+	const preSubChar = getSubChar.call(my, preChar);
+	const firstMove = my.game.chain.length < 1; // my.game.chain.length는 체인 횟수인듯
+	
+	async function preApproved(){
+		function approved(){
+			if(my.game.late) return;
+			if(!my.game.chain) return;
+			if(!my.game.dic) return;
+			
 			my.game.loading = false;
-			client.publish('turnError', { code: code || 404, value: escapeHTML(text) }, true);
+			my.game.late = true;
+			clearTimeout(my.game.turnTimer);
+			const t = tv - my.game.turnAt;
+			const score = my.getScore(text, t);
+			my.game.dic[text] = (my.game.dic[text] || 0) + 1;
+			my.game.chain.push(text);
+			my.game.roundTime -= t;
+			my.game.char = preChar;
+			my.game.subChar = preSubChar;
+			client.game.score += score;
+			
+			let mean, theme, wc, baby;
+			if($doc){
+				mean = $doc.mean;
+				theme = $doc.theme;
+				wc = $doc.type;
+				baby = $doc.baby;
+			}
+			
+			client.publish('turnEnd', {
+				ok: true,
+				value: escapeHTML(text),
+				mean,
+				theme,
+				wc,
+				score,
+				bonus: (my.game.mission === true) ? score - my.getScore(text, t, true) : 0,
+				baby
+			}, true);
+			if(my.game.mission === true){
+				my.game.mission = getMission(my.rule.lang, my.opts.easymission, my.opts.mission);
+			}
+			setTimeout(my.turnNext, my.game.turnTime / 6);
+			if(!client.robot){
+				client.invokeWordPiece(text, 1);
+				if($doc && !$doc._nickname) DB.kkutu[l].update([ '_id', text ]).set([ 'hit', $doc.hit + 1 ]).send();
+			}
 		}
-		function handleUnknown(){
-			if(my.opts.nonoinjeong){
-				denied(412);
-			}else if(my.opts.unknown || my.opts.ggangganunknown){
-				if(text.length < 2){
-					denied();
-				}else if(!my.opts.unknown && !/^[가-힣]+$/.test(text)){ // 깐깐한 비사전은 완성된 글자만 허용한다.
-					denied(413);
-				}else{
-					$doc = {
-						mean: "Non-dictionary word",
-						theme: "",
-						type: "unknown",
-						hit: 0,
-						baby: false,
-						flag: 0
-					};
-					preApproved();
-				}
-			}else if(my.rule.lang == "ko" && isUnknownLowEffortWord(text)){
+		// 첫턴 혹은 매너, 비사전 아님 lzb - 모를땐 기능이라 우기면 됨
+		if((firstMove || my.opts.manner) && !(await getAuto.call(my, preChar, preSubChar, 1))){
+			my.game.loading = false;
+			client.publish('turnError', { code: firstMove ? 402 : 403, value: escapeHTML(text) }, true);
+			if(client.robot) my.readyRobot(client);
+			return;
+		}
+		approved();
+	}
+	function denied(code){
+		my.game.loading = false;
+		client.publish('turnError', { code: code || 404, value: escapeHTML(text) }, true);
+	}
+	async function handleUnknown(){
+		if(my.opts.nonoinjeong){
+			denied(412);
+		}else if(my.opts.unknown || my.opts.ggangganunknown){
+			if(text.length < 2){
+				denied();
+			}else if(!my.opts.unknown && !/^[가-힣]+$/.test(text)){ // 깐깐한 비사전은 완성된 글자만 허용한다.
 				denied(413);
 			}else{
-				denied();
-			}
-		}
-		function handleNickname(){
-			if(!my.opts.nicknam) return handleUnknown();
-			DB.users.findOne([ 'nickname', text ]).limit([ 'nickname', true ]).on(($user) => {
-				if($user && $user.nickname){
-					$doc = {
-						mean: "User nickname",
-						theme: "",
-						type: "nickname",
-						hit: 0,
-						baby: false,
-						flag: 0,
-						_nickname: true
-					};
-					preApproved();
-				}else{
-					handleUnknown();
-				}
-			});
-		}
-		if($doc){ 
-			// 해결
-			if ((!my.opts.injeong && ($doc.flag & Const.KOR_FLAG.INJEONG)) && !my.opts.unknown) { // If opts is unknown then check only has choseong, joseong or jongseong, not approve.
-				denied();
-			} else if (!my.opts.injeong && my.opts.unknown && ($doc.flag & Const.KOR_FLAG.INJEONG)) { // 어인정 아님, 비사전 -> 어인정단어 비사전 doc 적용
 				$doc = {
 					mean: "Non-dictionary word",
 					theme: "",
@@ -402,19 +315,55 @@ export function submit(client, text){
 					baby: false,
 					flag: 0
 				};
-				preApproved();
-			} else if (my.opts.strict && (!$doc.type.match(Const.KOR_STRICT) || $doc.flag >= 4)) {
-				denied(406);
-			} else if (my.opts.loanword && ($doc.flag & Const.KOR_FLAG.LOANWORD)) {
-				denied(405);
-			} else if (my.opts.nonoinjeong && !($doc.flag & Const.KOR_FLAG.INJEONG)) {
-				denied(412);
-			} else {
-				preApproved();
+				await preApproved();
 			}
+		}else if(my.rule.lang == "ko" && isUnknownLowEffortWord(text)){
+			denied(413);
 		}else{
-			handleNickname();
+			denied();
 		}
+	}
+	async function handleNickname(){
+		if(!my.opts.nicknam) return handleUnknown();
+		const $user = await DB.users.findOne([ 'nickname', text ]).limit([ 'nickname', true ]).run();
+		
+		if(!$user || !$user.nickname) return handleUnknown();
+		$doc = {
+			mean: "User nickname",
+			theme: "",
+			type: "nickname",
+			hit: 0,
+			baby: false,
+			flag: 0,
+			_nickname: true
+		};
+		await preApproved();
+	}
+	if($doc){ 
+		// 해결
+		if ((!my.opts.injeong && ($doc.flag & Const.KOR_FLAG.INJEONG)) && !my.opts.unknown) { // If opts is unknown then check only has choseong, joseong or jongseong, not approve.
+			denied();
+		} else if (!my.opts.injeong && my.opts.unknown && ($doc.flag & Const.KOR_FLAG.INJEONG)) { // 어인정 아님, 비사전 -> 어인정단어 비사전 doc 적용
+			$doc = {
+				mean: "Non-dictionary word",
+				theme: "",
+				type: "unknown",
+				hit: 0,
+				baby: false,
+				flag: 0
+			};
+			await preApproved();
+		} else if (my.opts.strict && (!$doc.type.match(Const.KOR_STRICT) || $doc.flag >= 4)) {
+			denied(406);
+		} else if (my.opts.loanword && ($doc.flag & Const.KOR_FLAG.LOANWORD)) {
+			denied(405);
+		} else if (my.opts.nonoinjeong && !($doc.flag & Const.KOR_FLAG.INJEONG)) {
+			denied(412);
+		} else {
+			await preApproved();
+		}
+	}else{
+		await handleNickname();
 	}
 	function isChainable(){
 		const type = Const.GAME_TYPE[my.mode];
@@ -432,9 +381,6 @@ export function submit(client, text){
 			default: return false;
 		}
 	}
-	DB.kkutu[l].findOne([ '_id', text ],
-		(l == "ko") ? [ 'type', Const.KOR_GROUP ] : [ '_id', Const.ENG_ID ]
-	).on(onDB);
 }
 export function getScore(text, delay, ignoreMission){
 	const my = this;
@@ -452,43 +398,35 @@ export function getScore(text, delay, ignoreMission){
 	}
 	return Math.round(score);
 }
-export function readyRobot(robot){
+export async function readyRobot(robot){
 	const my = this;
 	const level = robot.level;
 	let delay = ROBOT_START_DELAY[level];
-	const ended = {};
 	let w, text, i;
 	
 	const isRev = Const.GAME_TYPE[my.mode] == "KAP";
 	const isKkt = Const.GAME_TYPE[my.mode] == "KKT";
 	const isEng = my.rule.lang == "en";
 	
-	getAuto.call(my, my.game.char, my.game.subChar, 2).then((list) => {
-		if(list.length){
-			list.sort((a, b) => b.hit - a.hit);
-			if(ROBOT_HIT_LIMIT[level] > list[0].hit) denied();
-			else{
-				if(level >= 3 && !robot._done.length){
-					if(Math.random() < 0.5) list.sort((a, b) => b._id.length - a._id.length);
-					if(list[0]._id.length < 8 && my.game.turnTime >= 2300){
-						for(i in list){
-							w = list[i]._id.charAt(isRev ? 0 : (list[i]._id.length - 1));
-							if(!Object.hasOwn(ended, w)) ended[w] = [];
-							ended[w].push(list[i]);
-						}
-						getWishList(Object.keys(ended)).then((key) => {
-							const v = ended[key];
-							
-							if(!v) denied();
-							else pickList(v);
-						});
-					}else{
-						pickList(list);
-					}
-				}else pickList(list);
-			}
-		}else denied();
-	});
+	const list = await getAuto.call(my, my.game.char, my.game.subChar, 2);
+	
+	if(!list.length) return denied();
+	list.sort((a, b) => b.hit - a.hit);
+	if(ROBOT_HIT_LIMIT[level] > list[0].hit) return denied();
+	if(level >= 3 && !robot._done.length){
+		if(Math.random() < 0.5) list.sort((a, b) => b._id.length - a._id.length);
+		if(list[0]._id.length < 8 && my.game.turnTime >= 2300){
+			// 다음 사람이 이을 단어가 가장 적은 글자로 끝나는 단어를 고른다.
+			const ended = Object.groupBy(list, ({ _id }) => _id.charAt(isRev ? 0 : (_id.length - 1)));
+			const wishes = await Promise.all(Object.keys(ended).map(getWish));
+			
+			if(!my.game.chain) return;
+			const key = pickWish(wishes);
+			
+			return ended[key] ? pickList(ended[key]) : denied();
+		}
+	}
+	pickList(list);
 	function denied(){
 		if(my.opts.unknown && !my.opts.nonoinjeong && my.game.char && !my.opts.manner){ // 비사전 단어 (그냥 잇기가 불가할때 랜덤 글자), 매너 해결 
 			const char = my.game.char;
@@ -587,32 +525,18 @@ export function readyRobot(robot){
 		robot._done.push(text);
 		setTimeout(my.turnRobot, delay, robot, text);
 	}
-	function getWishList(list){
-		const R = new Lizard.Tail();
-		const wz = [];
-		let res;
+	function pickWish(wishes){
+		wishes.sort((a, b) => a.length - b.length);
+		// 과연 이게 맞을까
+		const wish = (my.opts.manner || !my.game.chain.length) ? wishes.find(({ length }) => length) : wishes[0];
 		
-		for(i in list) wz.push(getWish(list[i]));
-		Lizard.all(wz).then(($res) => {
-			if(!my.game.chain) return;
-			$res.sort((a, b) => a.length - b.length);
-			
-			if(my.opts.manner || !my.game.chain.length){ // 과연 이게 맞을까
-				while((res = $res.shift())) if(res.length) break;
-			}else res = $res.shift();
-			R.go(res ? res.char : null);
-		});
-		return R;
+		return wish ? wish.char : null;
 	}
-	function getWish(char){
-		const R = new Lizard.Tail();
-		
+	async function getWish(char){
 		const ec = escapeRegExp(char);
+		const $res = await DB.kkutu[my.rule.lang].find([ '_id', new RegExp(isRev ? `.${ec}$` : `^${ec}.`) ]).limit(10).run();
 		
-		DB.kkutu[my.rule.lang].find([ '_id', new RegExp(isRev ? `.${ec}$` : `^${ec}.`) ]).limit(10).on(($res) => {
-			R.go({ char, length: $res.length });
-		});
-		return R;
+		return { char, length: $res.length };
 	}
 }
 function getMission(l, ezm, mis){
@@ -642,17 +566,16 @@ function getMission(l, ezm, mis){
 	if(!arr) return "-";
 	return arr[Math.floor(Math.random() * arr.length)];
 }
-function getAuto(char, subc, type){
+async function getAuto(char, subc, type){
 	/* type
 		0 무작위 단어 하나
 		1 존재 여부
 		2 단어 목록
 	*/
 	const my = this;
-	const R = new Lizard.Tail();
 	const gameType = Const.GAME_TYPE[my.mode];
 	let adv;
-	const key = `${gameType  }_${keyByOptions(my.opts)}`;
+	const key = `${gameType}_${keyByOptions(my.opts)}`;
 	const MAN = DB.kkutu_manner[my.rule.lang];
 	const bool = type == 1;
 	
@@ -677,70 +600,49 @@ function getAuto(char, subc, type){
 	if(!char){
 		console.log(`Undefined char detected! key=${key} type=${type} adc=${adc}`);
 	}
-	MAN.findOne([ '_id', char || "★" ]).on(($mn) => {
-		if($mn && bool){
-			if(my.opts.unknown) return R.go(true);
-			if($mn[key] === null) produce();
-			else R.go($mn[key]);
-		}else{
-			produce();
-		}
-	});
-	function produce(){
-		const aqs = [[ '_id', new RegExp(adv) ]];
-		let aft;
-		let lst;
-		
-		// if(!my.opts.injeong) aqs.push([ 'flag', { '$nand': Const.KOR_FLAG.INJEONG } ]);
-		if(my.rule.lang == "ko"){
-			if(my.opts.nonoinjeong) {
-				aqs.push([ 'flag', { '$not': { '$nand': Const.KOR_FLAG.INJEONG } } ]);
-			} else if(my.opts.injeong) {
-                aqs.push(['flag', { '$gte': 0}]);
-            } else {
-                aqs.push(['flag', { '$nand': Const.KOR_FLAG.INJEONG } ]);
-            }
-			if(my.opts.loanword) aqs.push([ 'flag', { '$nand': Const.KOR_FLAG.LOANWORD } ]);
-			if(my.opts.strict) aqs.push([ 'type', Const.KOR_STRICT ], [ 'flag', { $lte: 3 } ]);
-			else aqs.push([ 'type', Const.KOR_GROUP ]);
-		}else{
-			aqs.push([ '_id', Const.ENG_ID ]);
-		}
-		switch(type){
-			case 0:
-			default:
-				aft = function($md){
-					R.go($md[Math.floor(Math.random() * $md.length)]);
-				};
-				break;
-			case 1:
-				aft = function($md){
-					R.go($md.length ? true : false);
-				};
-				break;
-			case 2:
-				aft = function($md){
-					R.go($md);
-				};
-				break;
-		}
-		DB.kkutu[my.rule.lang].find.apply(this, aqs).limit(bool ? 1 : 123).on(($md) => {
-			forManner($md);
-			// 존재 여부(type 1)는 limit 1로 조회하므로 걸러내지 않는다. 힌트/로봇 목록에서는 이미 쓴 단어를 제외한다.
-			if(my.game.chain && !bool) aft($md.filter((item) => !my.game.chain.includes(item._id)));
-			else aft($md);
-		});
-		function forManner(list){
-			lst = list;
-			MAN.upsert([ '_id', char ]).set([ key, lst.length ? true : false ]).on(null, null, onFail);
-		}
-		function onFail(){
-			MAN.createColumn(key, "boolean").on(() => {
-				forManner(lst);
-			});
-		}
+	const $mn = await MAN.findOne([ '_id', char || "★" ]).run();
+	
+	if($mn && bool){
+		if(my.opts.unknown) return true;
+		if($mn[key] !== null) return $mn[key];
 	}
-	return R;
+	const aqs = [[ '_id', new RegExp(adv) ]];
+	
+	// if(!my.opts.injeong) aqs.push([ 'flag', { '$nand': Const.KOR_FLAG.INJEONG } ]);
+	if(my.rule.lang == "ko"){
+		if(my.opts.nonoinjeong) {
+			aqs.push([ 'flag', { '$not': { '$nand': Const.KOR_FLAG.INJEONG } } ]);
+		} else if(my.opts.injeong) {
+			aqs.push(['flag', { '$gte': 0}]);
+		} else {
+			aqs.push(['flag', { '$nand': Const.KOR_FLAG.INJEONG } ]);
+		}
+		if(my.opts.loanword) aqs.push([ 'flag', { '$nand': Const.KOR_FLAG.LOANWORD } ]);
+		if(my.opts.strict) aqs.push([ 'type', Const.KOR_STRICT ], [ 'flag', { $lte: 3 } ]);
+		else aqs.push([ 'type', Const.KOR_GROUP ]);
+	}else{
+		aqs.push([ '_id', Const.ENG_ID ]);
+	}
+	const $md = await DB.kkutu[my.rule.lang].find(...aqs).limit(bool ? 1 : 123).run();
+	
+	background(saveManner(MAN, char, key, $md.length > 0));
+	// 존재 여부(type 1)는 limit 1로 조회하므로 걸러내지 않는다. 힌트/로봇 목록에서는 이미 쓴 단어를 제외한다.
+	if(bool) return $md.length > 0;
+	const list = my.game.chain ? $md.filter((item) => !my.game.chain.includes(item._id)) : $md;
+	
+	return (type == 2) ? list : list[Math.floor(Math.random() * list.length)];
+}
+async function saveManner(MAN, char, key, value){
+	const save = () => MAN.upsert([ '_id', char ]).set([ key, value ]).run();
+	
+	try{
+		await save();
+	}catch(err){
+		ignoreDatabaseError(err);
+		// 아직 없는 열이면 만들고 다시 저장한다.
+		await MAN.createColumn(key, "boolean");
+		await save();
+	}
 }
 function escapeRegExp(str) {
 	return (str || '').replace(/[-[\]/{}()*+?.\\^$|]/g, "\\$&");

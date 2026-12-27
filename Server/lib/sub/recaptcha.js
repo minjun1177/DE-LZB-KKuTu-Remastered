@@ -3,12 +3,21 @@
  */
 import GLOBAL from './global.json' with { type: 'json' };
 
-export function verifyRecaptcha(responseToken, remoteIp, callback) {
-    // 사용자가 보낸 토큰이 쿼리 문자열에 다른 매개변수를 끼워 넣지 못하도록 인코딩한다.
-    const verifyUrl = `https://google.com/recaptcha/api/siteverify?secret=${encodeURIComponent(GLOBAL.GOOGLE_RECAPTCHA_SECRET_KEY || "")}&response=${encodeURIComponent(String(responseToken || ""))}&remoteip=${encodeURIComponent(String(remoteIp || ""))}`;
-    // Treat as failure if no response is received or the response is not valid JSON.
-    fetch(verifyUrl)
-        .then((response) => response.json())
-        .then((body) => body.success, () => false)
-        .then(callback);
+/** Resolves whether Google accepts the token. */
+export async function verifyRecaptcha(responseToken, remoteIp){
+	// URLSearchParams는 사용자가 보낸 토큰이 쿼리 문자열에 다른 매개변수를 끼워 넣지 못하도록 인코딩한다.
+	const params = new URLSearchParams({
+		secret: GLOBAL.GOOGLE_RECAPTCHA_SECRET_KEY || "",
+		response: responseToken || "",
+		remoteip: remoteIp || ""
+	});
+	
+	try{
+		const response = await fetch(`https://google.com/recaptcha/api/siteverify?${params}`);
+		
+		return (await response.json()).success;
+	}catch{
+		// Treat as failure if no response is received or the response is not valid JSON.
+		return false;
+	}
 }

@@ -19,7 +19,7 @@
 let GUEST_PERMISSION;
 import Cluster from 'node:cluster';
 import * as Const from '../const.js';
-import * as Lizard from '../sub/lizard.js';
+import { background } from '../sub/collection.js';
 import * as JLog from '../sub/jjlog.js';
 import DiffMatchPatch from 'diff-match-patch';
 // Discord Webhook [S]
@@ -45,7 +45,6 @@ let ROOM;
 let _rid;
 // `RULE[...].rule` in const.js names one of these.
 const Rule = { Classic, Crossword, Daneo, Drawing, Hunmin, Jaqwi, Sock, Typing };
-const guestProfiles = [];
 let CHAN;
 const channel = process.env['CHANNEL'] || 0;
 
@@ -61,15 +60,14 @@ KKuTu.init = function(_DB, _DIC, _ROOM, _GUEST_PERMISSION, _CHAN){
 	GUEST_PERMISSION = _GUEST_PERMISSION;
 	CHAN = _CHAN;
 	_rid = 100;
-	DB.kkutu_shop.find().on(($shop) => {
-		SHOP = {};
-		
-		$shop.forEach((item) => {
-			SHOP[item._id] = item;
-		});
-	});
+	background(loadShop());
 	for(const k in Rule) Rule[k].init(DB, DIC);
 };
+async function loadShop(){
+	const $shop = await DB.kkutu_shop.find().run();
+	
+	SHOP = Object.fromEntries($shop.map((item) => [ item._id, item ]));
+}
 KKuTu.getUserList = function(){
 	const res = {};
 	
@@ -206,8 +204,6 @@ KKuTu.Client = function(socket, profile, sid){
 		delete my.profile.token;
 		delete my.profile.sid;
 	}else{
-		const gp = guestProfiles[Math.floor(Math.random() * guestProfiles.length)];
-		
 		my.id = `guest__${sid}`;
 		my.guest = true;
 		my.profile = {
@@ -270,7 +266,6 @@ KKuTu.Client = function(socket, profile, sid){
 	});
 	socket.on('message', (msg) => {
 		let data;
-		const room = ROOM[my.place];
 		if(!my) return;
 		if(!msg) return;
 		if(typeof msg !== "string") msg = String(msg);
@@ -426,9 +421,9 @@ KKuTu.Client = function(socket, profile, sid){
 			my.flush(my.box, my.equip);
 		}
 	};
-	my.refresh = function(){
-		const R = new Lizard.Tail();
-		
+	/** Loads the stored data and resolves whether the client may join: `{ result, black, blockedUntil }` */
+	my.refresh = () => background(refresh());
+	async function refresh(){
 		if(my.guest){
 			my.equip = {};
 			my.enhance = {};
@@ -437,73 +432,62 @@ KKuTu.Client = function(socket, profile, sid){
 			my.money = 0;
 			my.friends = {};
 			
-			R.go({ result: 200 });
-		}else DB.users.findOne([ '_id', my.id ]).on(($user) => {
-			const first = !$user;
-			let black = first ? "" : $user.black;
-			/* Enhanced User Block System [S] */
-			const blockedUntil = (first || !$user.blockedUntil) ? null : $user.blockedUntil;
-			/* Enhanced User Block System [E] */
-
-			if(first) $user = { nickname: my.nickname, money: 0 };
-			if(black == "null") black = false;
-			if(black == "chat"){
-				black = false;
-				my.noChat = true;
-			}
-			my.nickname = $user.nickname;
-			my.exordial = $user.exordial || "";
-			my.equip = $user.equip || {};
-			my.box = $user.box || {};
-			my.data = new KKuTu.Data($user.kkutu);
-			my.enhance = my.data.enhance || {};
-			my.money = Number($user.money);
-			my.friends = $user.friends || {};
-			if(first){
-				my.flush();
-				DB.users.update([ '_id', my.id ]).set([ 'nickname', my.nickname || "별명 미지정" ]).on(($body) => {
-					// TODO: 처리
-					if(!my.nickname) JLog.warn(`OAuth로부터 별명을 받아오지 못한 유저가 있습니다. #${my.id}`);
-				});
-			}else{
-				my.checkExpire();
-				my.okgCount = Math.floor((my.data.playTime || 0) / PER_OKG);
-			}
-			/* Enhanced User Block System [S] */
-			if(black){
-				if(blockedUntil) R.go({ result: 444, black, blockedUntil });
-				else R.go({ result: 444, black });
-			}
-			/* Enhanced User Block System [E] */
-			else if(Cluster.isPrimary && $user.server) R.go({ result: 409, black: $user.server });
-			else R.go({ result: 200 });
-		});
-		return R;
-	};
-	my.flush = function(box, equip, friends){
-		const R = new Lizard.Tail();
-		
-		if(my.guest){
-			R.go({ id: my.id, prev: 0 });
-			return R;
+			return { result: 200 };
 		}
+		let $user = await DB.users.findOne([ '_id', my.id ]).run();
+		const first = !$user;
+		let black = first ? "" : $user.black;
+		/* Enhanced User Block System [S] */
+		const blockedUntil = (first || !$user.blockedUntil) ? null : $user.blockedUntil;
+		/* Enhanced User Block System [E] */
+		
+		if(first) $user = { nickname: my.nickname, money: 0 };
+		if(black == "null") black = false;
+		if(black == "chat"){
+			black = false;
+			my.noChat = true;
+		}
+		my.nickname = $user.nickname;
+		my.exordial = $user.exordial || "";
+		my.equip = $user.equip || {};
+		my.box = $user.box || {};
+		my.data = new KKuTu.Data($user.kkutu);
+		my.enhance = my.data.enhance || {};
+		my.money = Number($user.money);
+		my.friends = $user.friends || {};
+		if(first){
+			my.flush();
+			DB.users.update([ '_id', my.id ]).set([ 'nickname', my.nickname || "별명 미지정" ]).send();
+			// TODO: 처리
+			if(!my.nickname) JLog.warn(`OAuth로부터 별명을 받아오지 못한 유저가 있습니다. #${my.id}`);
+		}else{
+			my.checkExpire();
+			my.okgCount = Math.floor((my.data.playTime || 0) / PER_OKG);
+		}
+		/* Enhanced User Block System [S] */
+		if(black) return blockedUntil ? { result: 444, black, blockedUntil } : { result: 444, black };
+		/* Enhanced User Block System [E] */
+		if(Cluster.isPrimary && $user.server) return { result: 409, black: $user.server };
+		return { result: 200 };
+	}
+	/** Stores the data and resolves the ranking before the change: `{ id, prev }` */
+	my.flush = (box, equip, friends) => background(flush(box, equip, friends));
+	async function flush(box, equip, friends){
+		if(my.guest) return { id: my.id, prev: 0 };
 		if(my.data && my.enhance !== my.data.enhance) my.data.enhance = my.enhance;
-		DB.users.upsert([ '_id', my.id ]).set(
+		await DB.users.upsert([ '_id', my.id ]).set(
 			!isNaN(my.money) ? [ 'money', my.money ] : undefined,
 			(my.data && !isNaN(my.data.score)) ? [ 'kkutu', my.data ] : undefined,
 			box ? [ 'box', my.box ] : undefined,
 			equip ? [ 'equip', my.equip ] : undefined,
 			friends ? [ 'friends', my.friends ] : undefined
-		).on((__res) => {
-			DB.redis.getGlobal(my.id).then((_res) => {
-				DB.redis.putGlobal(my.id, my.data.score).then((res) => {
-					JLog.log(`FLUSHED [${my.id}] PTS=${my.data.score} MNY=${my.money}`);
-					R.go({ id: my.id, prev: _res });
-				});
-			});
-		});
-		return R;
-	};
+		).run();
+		const prev = await DB.redis.getGlobal(my.id);
+		
+		await DB.redis.putGlobal(my.id, my.data.score);
+		JLog.log(`FLUSHED [${my.id}] PTS=${my.data.score} MNY=${my.money}`);
+		return { id: my.id, prev };
+	}
 	my.invokeWordPiece = function(text, coef){
 		if(!my.game.wpc) return;
 		
@@ -557,7 +541,6 @@ KKuTu.Client = function(socket, profile, sid){
 						return my.sendError(406);
 					}
 					if($room.password != room.password && $room.password){
-						$room = undefined;
 						return my.sendError(403);
 					}
 				}
@@ -771,7 +754,7 @@ KKuTu.Client = function(socket, profile, sid){
 				else if(j == "gMNY") rw.money += rw._money * optValue;
 				else if(j == "hMNY") rw.money += optValue * pm;
 				else continue;
-				rw._blog.push(`q${j  }${optValue}`);
+				rw._blog.push(`q${j}${optValue}`);
 			}
 		}
 		if(rw.together && my.okgCount > 0){
@@ -802,15 +785,15 @@ KKuTu.Client = function(socket, profile, sid){
 		my.flush(false, false, true);
 		my.send('friendEdit', { friends: my.friends });
 	};
+	async function removeMeFrom(id){
+		const $doc = await DB.users.findOne([ '_id', id ]).limit([ 'friends', true ]).run();
+		
+		if(!$doc) return;
+		delete $doc.friends[my.id];
+		await DB.users.update([ '_id', id ]).set([ 'friends', $doc.friends ]).run();
+	}
 	my.removeFriend = function(id){
-		DB.users.findOne([ '_id', id ]).limit([ 'friends', true ]).on(($doc) => {
-			if(!$doc) return;
-			
-			const f = $doc.friends;
-			
-			delete f[my.id];
-			DB.users.update([ '_id', id ]).set([ 'friends', f ]).on();
-		});
+		background(removeMeFrom(id));
 		delete my.friends[id];
 		my.flush(false, false, true);
 		my.send('friendEdit', { friends: my.friends });
@@ -1039,8 +1022,6 @@ KKuTu.Room = function(room, channel){
 		}
 	};
 	my.set = function(room){
-		let ijc;
-		
 		my.title = room.title;
 		my.password = room.password;
 		my.limit = Math.max(Math.min(8, my.players.length), Math.round(room.limit));
@@ -1164,7 +1145,7 @@ KKuTu.Room = function(room, channel){
 			phase,
 			x: Number(msg.x),
 			y: Number(msg.y),
-			color: (`${msg.color || '#000000'  }`).slice(0, 24),
+			color: (`${msg.color || '#000000'}`).slice(0, 24),
 			width: Math.max(1, Math.min(60, Number(msg.width) || 1))
 		};
 
@@ -1204,6 +1185,11 @@ KKuTu.Room = function(room, channel){
 			my.start();
 		}else DIC[my.master].sendError(412);
 	};
+	async function prepareGame(){
+		my.game.title = await my.getTitle();
+		my.export();
+		setTimeout(my.roundReady, 2000);
+	}
 	my.start = function(pracLevel){
 		let o;
 		let hum = 0;
@@ -1257,11 +1243,7 @@ KKuTu.Room = function(room, channel){
 			o.game.wpc = [];
 		}
 		my.game.hum = hum;
-		my.getTitle().then((title) => {
-			my.game.title = title;
-			my.export();
-			setTimeout(my.roundReady, 2000);
-		});
+		background(prepareGame());
 		my.byMaster('starting', { target: my.id });
 		// if(Cluster.isWorker) process.send({ type: "game-start", data: { id: my.id, room: my.getData() } });
 		if(UseDiscordWebhook){ // dcwh
@@ -1305,7 +1287,7 @@ KKuTu.Room = function(room, channel){
 		const res = [];
 		const users = {};
 		let pv = -1;
-		let suv = [];
+		const flushes = [];
 		const teams = [ null, [], [], [], [] ];
 		let sumScore = 0;
 		const now = (new Date()).getTime();	
@@ -1367,42 +1349,31 @@ KKuTu.Room = function(room, channel){
 			}
 			users[o.id] = o.getData();
 			
-			suv.push(o.flush(true));
+			flushes.push(o.flush(true));
 		}
-		Lizard.all(suv).then((uds) => {
-			const o = {};
-			
-			suv = [];
-			for(i in uds){
-				o[uds[i].id] = { prev: uds[i].prev };
-				suv.push(DB.redis.getSurround(uds[i].id));
-			}
-			Lizard.all(suv).then((ranks) => {
-				
-				for(const i in ranks){
-					if(!o[ranks[i].target]) continue;
-					
-					o[ranks[i].target].list = ranks[i].data;
-				}
-				my.byMaster('roundEnd', { result: res, users, ranks: o, data }, true);
-				if(Cluster.isWorker){
-					// process.send({ type: "game-end", data: { id: my.id, result: res, users: users, ranks: o, data: data } });
-					if(UseDiscordWebhook){ // dcwh
-						try{
-							// roomid, 순위, player count
-							DCWH.SendWebhookOnGameEnd(my.id, res.map((item) => item.id), res.length); // TODO - my.id -> 1100고치기 - ...? 간헐적으로 된다?
-						}catch(error){
-							JLog.warn(`Failed to send Discord webhook on game-end: ${error}`);
-						}
-					}
-				}
-			});
-		});
+		background(announceResult());
 		my.gaming = false;
 		my.export();
 		delete my.game.seq;
 		delete my.game.wordLength;
 		delete my.game.dic;
+		
+		async function announceResult(){
+			const saved = await Promise.all(flushes);
+			const ranks = {};
+			
+			for(const { id, prev } of saved) ranks[id] = { prev };
+			for(const { target, data: list } of await Promise.all(saved.map(({ id }) => DB.redis.getSurround(id)))) ranks[target].list = list;
+			my.byMaster('roundEnd', { result: res, users, ranks, data }, true);
+			if(Cluster.isWorker && UseDiscordWebhook){ // dcwh
+				try{
+					// roomid, 순위, player count
+					DCWH.SendWebhookOnGameEnd(my.id, res.map((item) => item.id), res.length); // TODO - my.id -> 1100고치기 - ...? 간헐적으로 된다?
+				}catch(error){
+					JLog.warn(`Failed to send Discord webhook on game-end: ${error}`);
+				}
+			}
+		}
 	};
 	my.byMaster = function(type, data, nob){
 		if(DIC[my.master]) DIC[my.master].publish(type, data, nob);
@@ -1485,10 +1456,13 @@ KKuTu.Room = function(room, channel){
 		return my.route("getTitle");
 	};
 	my.route = my.routeSync = function(func, ...args){
-		let cf;
+		const cf = my.checkRoute(func);
 		
-		if(!(cf = my.checkRoute(func))) return;
-		return cf.apply(my, args);
+		if(!cf) return;
+		const result = cf.apply(my, args);
+		
+		// Most callers are timers and messages that do not wait for asynchronous rules.
+		return (result instanceof Promise) ? background(result) : result;
 	};
 	my.checkRoute = function(func){
 		let c;

@@ -16,40 +16,27 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-import '../../const.js';
-import * as Lizard from '../../sub/lizard.js';
+// 새 규칙의 틀. 모든 함수는 this가 방(Room)인 채로 불린다.
+// const.js의 RULE과 kkutu.js의 Rule에 등록해야 쓸 수 있다.
 
-export function init(_DB, _DIC, _ROOM){
-	const DB = _DB;
-	const DIC = _DIC;
-	const ROOM = _ROOM;
-}
-export function getTitle(){
-	const R = new Lizard.Tail();
-	const my = this;
+export function init(_DB, _DIC){
 	
-	return R;
+}
+export async function getTitle(){
+	
 }
 export function roundReady(){
-	const my = this;
 	
 }
 export function turnStart(){
-	const my = this;
 	
 }
 export function turnEnd(){
-	const my = this;
 	
 }
 export function submit(client, text, data){
-	const my = this;
 	
 }
 export function getScore(text, delay){
-	const my = this;
 	
-	
-
-	return 0;
 }

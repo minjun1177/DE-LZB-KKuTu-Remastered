@@ -33,7 +33,7 @@ function dispatch(buildEmbed){
 function clip(value, fallback){
     let text = String(value == null ? "" : value);
 
-    if (text.length > FIELD_MAX) text = `${text.slice(0, FIELD_MAX - 3)  }...`;
+    if (text.length > FIELD_MAX) text = `${text.slice(0, FIELD_MAX - 3)}...`;
     return text || fallback || "-";
 }
 
@@ -46,10 +46,10 @@ export function SendWebhookOnTalk(profile, msg, place, isrobot) {
     const placeText = String(place == null ? "-" : place).slice(0, 100);
     let msgText = String(msg == null ? "" : msg);
 
-    if(msgText.length > FIELD_MAX - 10) msgText = `${msgText.slice(0, FIELD_MAX - 13)  }...`;
+    if(msgText.length > FIELD_MAX - 10) msgText = `${msgText.slice(0, FIELD_MAX - 13)}...`;
 
     dispatch(() => new EmbedBuilder()
-        .setTitle( GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? `${prefix ? `${prefix  } ` : ""}${nickname} send a chat.`.slice(0,256) :`${prefix ? `${prefix  } ` : ""}${nickname}님이 채팅을 입력하셨습니다.`.slice(0, 256))
+        .setTitle( GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? `${prefix ? `${prefix} ` : ""}${nickname} send a chat.`.slice(0,256) :`${prefix ? `${prefix} ` : ""}${nickname}님이 채팅을 입력하셨습니다.`.slice(0, 256))
         .addFields(
             { name: GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Place" : "장소", value: placeText },
             { name: GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Message" : "내용", value: `\`\`\`${msgText || "(empty)"}\`\`\`` },
@@ -84,7 +84,7 @@ export function SendWebhookOnRoomsetting(roomid, passwd, mode, opts) { // TODO -
     if (opts) {
         try {
             optsText = JSON.stringify(opts);
-            if (optsText.length > FIELD_MAX - 10) optsText = `${optsText.slice(0, FIELD_MAX - 13)  }...`;
+            if (optsText.length > FIELD_MAX - 10) optsText = `${optsText.slice(0, FIELD_MAX - 13)}...`;
         } catch(e) {
             optsText = "[Invalid Options]";
         }

@@ -38,6 +38,7 @@ if(Const.IS_SECURED || Const.WAF) {
 import * as Master from './master.js';
 import KKuTu from './kkutu.js';
 import MainDB from '../Web/db.js';
+import { background } from '../sub/collection.js';
 import * as JLog from '../sub/jjlog.js';
 import GLOBAL from '../sub/global.json' with { type: 'json' };
 import * as Blocker from '../sub/blocker.js';
@@ -60,7 +61,7 @@ process.on('uncaughtException', (err) => {
 	for(const i in DIC){
 		DIC[i].send('dying');
 	}
-	File.appendFile(Path.resolve(import.meta.dirname, "../../../KKUTU_ERROR.log"), `${text  }\n`, (res) => {
+	File.appendFile(Path.resolve(import.meta.dirname, "../../../KKUTU_ERROR.log"), `${text}\n`, (res) => {
 		JLog.error(`ERROR OCCURRED! This worker will die in 10 seconds.`);
 		console.log(text);
 	});
@@ -104,18 +105,17 @@ Server.on('connection', (socket, info) => {
 	const chunk = info.url.slice(1).split('&');
 	const key = chunk[0];
 	const reserve = RESERVED[key] || {};
-	let room;
-	let $c;
+	const { room } = reserve;
 	
 	socket.on('error', (err) => {
-		JLog.warn(`Error on #${key  } on ws: ${err.toString()}`);
+		JLog.warn(`Error on #${key} on ws: ${err.toString()}`);
 	});
 	if(CHAN != Number(chunk[1])){
 		JLog.warn(`Wrong channel value ${chunk[1]} on @${CHAN}`);
 		socket.close();
 		return;
 	}
-	if((room = reserve.room)){
+	if(room){
 		if(room._create){
 			room._id = room.id;
 			delete room.id;
@@ -128,46 +128,46 @@ Server.on('connection', (socket, info) => {
 		socket.close();
 		return;
 	}
-	MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).on(($body) => {
-		$c = new KKuTu.Client(socket, $body ? $body.profile : null, key);
-		$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
-		$c.remoteAddress = Blocker.getRemoteAddress(info);
-		if(DIC[$c.id]){
-			DIC[$c.id].send('error', { code: 408 });
-			DIC[$c.id].socket.close();
-		}
-		Blocker.checkIpBlock($c, () => {
-		$c.refresh().then((ref) => {
-			if($c.socket.readyState !== 1) return;
-			if(ref.result == 200){
-				DIC[$c.id] = $c;
-				DNAME[($c.profile.title || $c.profile.name).replace(/\s/g, "")] = $c.id;
-				
-				$c.enter(room, reserve.spec, reserve.pass);
-				if($c.place == room.id){
-					$c.publish('connRoom', { user: $c.getData() });
-				}else{ // 입장 실패
-					$c.socket.close();
-				}
-				JLog.info(`Chan @${CHAN} New #${$c.id}`);
-			}else{
-				$c.send('error', {
-					code: ref.result, message: ref.black
-				});
-				$c._error = ref.result;
-				$c.socket.close();
-			}
-		});
-		});
-	});
+	background(acceptPlayer(socket, info, key, reserve));
 });
+async function acceptPlayer(socket, info, key, { room, spec, pass }){
+	const $body = await MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).run();
+	const $c = new KKuTu.Client(socket, $body ? $body.profile : null, key);
+	$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
+	$c.remoteAddress = Blocker.getRemoteAddress(info);
+	if(DIC[$c.id]){
+		DIC[$c.id].send('error', { code: 408 });
+		DIC[$c.id].socket.close();
+	}
+	if(!(await Blocker.checkIpBlock($c))) return;
+	const ref = await $c.refresh();
+	
+	if($c.socket.readyState !== 1) return;
+	if(ref.result == 200){
+		DIC[$c.id] = $c;
+		DNAME[($c.profile.title || $c.profile.name).replace(/\s/g, "")] = $c.id;
+		
+		$c.enter(room, spec, pass);
+		if($c.place == room.id){
+			$c.publish('connRoom', { user: $c.getData() });
+		}else{ // 입장 실패
+			$c.socket.close();
+		}
+		JLog.info(`Chan @${CHAN} New #${$c.id}`);
+	}else{
+		$c.send('error', {
+			code: ref.result, message: ref.black
+		});
+		$c._error = ref.result;
+		$c.socket.close();
+	}
+}
 Server.on('error', (err) => {
 	JLog.warn(`Error on ws: ${err.toString()}`);
 });
 KKuTu.onClientMessage = function($c, msg){
 	let stable = true;
 	let temp;
-	const now = (new Date()).getTime();
 	
 	if(!msg) return;
 	

@@ -22,36 +22,31 @@ import * as UserLock from '../../sub/userlock.js';
 
 export function run(Server, page){
 
-Server.post("/consume/:id", (req, res) => {
+Server.post("/consume/:id", async (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
 	const uid = req.session.profile.id;
 	const gid = req.params.id;
 	const isDyn = gid.charAt() == '$';
 	
 	// 같은 아이템을 동시에 여러 번 사용해 보상을 여러 번 받는 것을 막기 위해 사용자별로 순서대로 처리한다.
-	UserLock.run(uid, res, () => {
-	MainDB.users.findOne([ '_id', uid ]).limit([ 'box', true ], [ 'kkutu', true ]).on(($user) => {
-		if(!$user) return res.json({ error: 400 });
-		if(!$user.box) return res.json({ error: 400 });
-		if(!$user.kkutu) $user.kkutu = {};
-		const q = $user.box[gid];
-		let output;
-		
-		if(!q) return res.json({ error: 430 });
-		MainDB.kkutu_shop.findOne([ '_id', isDyn ? gid.slice(0, 4) : gid ]).limit([ 'cost', true ]).on(($item) => {
-			if(!$item) return res.json({ error: 430 });
-			consume($user, gid, 1);
-			output = useItem($user, $item, gid);
-			// 읽어 온 행 전체를 덮어쓰면 그 사이 바뀐 다른 값(돈, 차단 정보 등)이 옛 값으로 돌아가므로 바뀐 값만 저장한다.
-			MainDB.users.update([ '_id', uid ]).set([ 'box', $user.box ], [ 'kkutu', $user.kkutu ]).on(($res) => {
-				output.result = 200;
-				output.box = $user.box;
-				output.data = $user.kkutu;
-				res.send(output);
-			});
-		});
-	});
-	});
+	await UserLock.acquire(uid, res);
+	const $user = await MainDB.users.findOne([ '_id', uid ]).limit([ 'box', true ], [ 'kkutu', true ]).run();
+	
+	if(!$user) return res.json({ error: 400 });
+	if(!$user.box) return res.json({ error: 400 });
+	if(!$user.kkutu) $user.kkutu = {};
+	if(!$user.box[gid]) return res.json({ error: 430 });
+	const $item = await MainDB.kkutu_shop.findOne([ '_id', isDyn ? gid.slice(0, 4) : gid ]).limit([ 'cost', true ]).run();
+	
+	if(!$item) return res.json({ error: 430 });
+	consume($user, gid, 1);
+	const output = useItem($user, $item, gid);
+	// 읽어 온 행 전체를 덮어쓰면 그 사이 바뀐 다른 값(돈, 차단 정보 등)이 옛 값으로 돌아가므로 바뀐 값만 저장한다.
+	await MainDB.users.update([ '_id', uid ]).set([ 'box', $user.box ], [ 'kkutu', $user.kkutu ]).run();
+	output.result = 200;
+	output.box = $user.box;
+	output.data = $user.kkutu;
+	res.send(output);
 });
 
 }

@@ -17,13 +17,9 @@
  */
 
 import '../../const.js';
-import * as Lizard from '../../sub/lizard.js';
 import * as Input from './_input.js';
 let DB;
 
-const ROBOT_SEEK_DELAY = [ 5000, 3000, 1500, 700, 100 ];
-const ROBOT_CATCH_RATE = [ 0.05, 0.2, 0.4, 0.6, 0.99 ];
-const ROBOT_TYPE_COEF = [ 2000, 1200, 800, 300, 0 ];
 const KO_MORSE = {".-..":"ㄱ", "..-.":"ㄴ", "-...":"ㄷ", "...-":"ㄹ", "--":"ㅁ", ".--":"ㅂ", "--.":"ㅅ", "-.-":"ㅇ", ".--.":"ㅈ", "-.-.":"ㅊ", "-..-":"ㅋ", "--..":"ㅌ", "---":"ㅍ", ".---":"ㅎ", ".":"ㅏ", "..":"ㅑ", "-":"ㅓ", "...":"ㅕ", ".-":"ㅗ", "-.":"ㅛ", "....":"ㅜ", ".-.":"ㅠ", "-..":"ㅡ", "..-":"ㅣ", "--.-":"ㅐ", "-.--":"ㅔ" };
 const EN_MORSE = { ".-": "a", "-...": "b", "-.-.": "c", "-..": "d", ".": "e", "..-.": "f", "--.": "g", "....": "h", "..": "i", ".---": "j", "-.-": "k", ".-..": "l", "--": "m", "-.": "n", "---": "o", ".--.": "p", "--.-": "q", ".-.": "r", "...": "s", "-": "t", "..-": "u", "...-": "v", ".--": "w", "-..-": "x", "-.--": "y", "--..": "z" };const EN_PHONETIC = { "alpha":"a", "bravo":"b", "charlie":"c", "delta":"d", "echo":"e", "foxtrot":"f", "golf":"g", "hotel":"h", "india":"i", "juliett":"j", "kilo":"k", "lima":"l", "mike":"m", "november":"n", "oscar":"o", "papa":"p", "quebec":"q", "romeo":"r", "sierra":"s", "tango":"t", "uniform":"u", "victor":"v", "whiskey":"w", "x-ray":"x", "yankee":"y", "zulu":"z" };
 const KO_PHONETIC = { "기러기":"ㄱ", "나포리":"ㄴ", "도라지":"ㄷ", "로오마":"ㄹ", "미나리":"ㅁ", "바가지":"ㅂ", "서울":"ㅅ", "잉어":"ㅇ", "지게":"ㅈ", "치마":"ㅊ", "키다리":"ㅋ", "통신":"ㅌ", "파고다":"ㅍ", "한강":"ㅎ", "아버지":"ㅏ", "야자수":"ㅑ", "어머니":"ㅓ", "연못":"ㅕ", "오징어":"ㅗ", "요지경":"ㅛ", "우편":"ㅜ", "유달산":"ㅠ", "은방울":"ㅡ", "이순신":"ㅣ", "앵무새":"ㅐ", "엑스레이":"ㅔ" };const HANGUL_INITIAL_INDEX = { "ㄱ":0, "ㄲ":1, "ㄴ":2, "ㄷ":3, "ㄸ":4, "ㄹ":5, "ㅁ":6, "ㅂ":7, "ㅃ":8, "ㅅ":9, "ㅆ":10, "ㅇ":11, "ㅈ":12, "ㅉ":13, "ㅊ":14, "ㅋ":15, "ㅌ":16, "ㅍ":17, "ㅎ":18 };
@@ -35,82 +31,68 @@ const HANGUL_FINAL_COMBINE = { "ㄱㅅ":"ㄳ", "ㄴㅈ":"ㄵ", "ㄴㅎ":"ㄶ", "
 
 export function init(_DB, _DIC){
 	DB = _DB;
-	const DIC = _DIC;
 }
-export function getTitle(){
-	const R = new Lizard.Tail();
+export async function getTitle(){
 	const my = this;
 	const means = [];
 	const mdb = [];
 	
 	my.game.started = false;
-	DB.kkutu_cw[my.rule.lang].find().on(($box) => {
-		const answers = {};
-		const boards = [];
-		const maps = [];
-		let left = my.round;
-		let pi;
-		const mParser = [];
-		
-		while(left){
-			const pick = $box[pi = Math.floor(Math.random() * $box.length)];
-			// 남은 판이 없으면 가진 판만으로 진행한다. (그냥 return하면 게임이 영원히 시작되지 않는다)
-			if(!pick) break;
-			$box.splice(pi, 1);
-			if(maps.includes(pick.map)) continue;
-			means.push({});
-			mdb.push({});
-			maps.push(pick.map);
-			boards.push(pick.data.split('|').map((item) => item.split(',')));
-			left--;
+	const $box = await DB.kkutu_cw[my.rule.lang].find().run();
+	const answers = {};
+	const boards = [];
+	const maps = [];
+	let left = my.round;
+	let pi;
+	const mParser = [];
+	
+	while(left){
+		const pick = $box[pi = Math.floor(Math.random() * $box.length)];
+		// 남은 판이 없으면 가진 판만으로 진행한다. (그냥 return하면 게임이 영원히 시작되지 않는다)
+		if(!pick) break;
+		$box.splice(pi, 1);
+		if(maps.includes(pick.map)) continue;
+		means.push({});
+		mdb.push({});
+		maps.push(pick.map);
+		boards.push(pick.data.split('|').map((item) => item.split(',')));
+		left--;
+	}
+	for(const i in boards){
+		for(const j in boards[i]){
+			pi = boards[i][j];
+			mParser.push(getMeaning(i, pi));
+			answers[`${i},${pi[0]},${pi[1]},${pi[2]}`] = pi.pop();
 		}
-		for(const i in boards){
-			for(const j in boards[i]){
-				pi = boards[i][j];
-				mParser.push(getMeaning(i, pi));
-				answers[`${i},${pi[0]},${pi[1]},${pi[2]}`] = pi.pop();
-			}
-		}
-		my.game.numQ = mParser.length;
-		Lizard.all(mParser).then(() => {
-			my.game.prisoners = {};
-			my.game.answers = answers;
-			my.game.boards = boards;
-			my.game.means = means;
-			my.game.mdb = mdb;
-			R.go("①②③④⑤⑥⑦⑧⑨⑩");
-		});
-	});
-	function getMeaning(round, bItem){
-		const R = new Lizard.Tail();
+	}
+	my.game.numQ = mParser.length;
+	await Promise.all(mParser);
+	my.game.prisoners = {};
+	my.game.answers = answers;
+	my.game.boards = boards;
+	my.game.means = means;
+	my.game.mdb = mdb;
+	return "①②③④⑤⑥⑦⑧⑨⑩";
+	async function getMeaning(round, bItem){
 		const word = bItem[4];
 		let x = Number(bItem[0]);
 		let y = Number(bItem[1]);
+		const $doc = await DB.kkutu[my.rule.lang].findOne([ '_id', word ]).run();
 		
-		DB.kkutu[my.rule.lang].findOne([ '_id', word ]).on(($doc) => {
-			if(!$doc) return R.go(null);
-			let rk = `${x},${y}`;
-			let o;
-			
-			means[round][`${rk},${bItem[2]}`] = o = {
-				count: 0,
-				x, y,
-				dir: Number(bItem[2]), len: Number(bItem[3]),
-				type: $doc.type,
-				theme: $doc.theme,
-				mean: $doc.mean.replace(new RegExp(word.split('').map((w) => `${w  }\\s?`).join(''), "g"), "★")
-			};
-			for(let i=0; i<o.len; i++){
-				rk = `${x},${y}`;
-				if(!mdb[round][rk]) mdb[round][rk] = [];
-				mdb[round][rk].push(o);
-				if(o.dir) y++; else x++;
-			}
-			R.go(true);
-		});
-		return R;
+		if(!$doc) return;
+		const o = means[round][`${x},${y},${bItem[2]}`] = {
+			count: 0,
+			x, y,
+			dir: Number(bItem[2]), len: Number(bItem[3]),
+			type: $doc.type,
+			theme: $doc.theme,
+			mean: $doc.mean.replace(new RegExp(word.split('').map((w) => `${w}\\s?`).join(''), "g"), "★")
+		};
+		for(let i=0; i<o.len; i++){
+			(mdb[round][`${x},${y}`] ??= []).push(o);
+			if(o.dir) y++; else x++;
+		}
 	}
-	return R;
 }
 export function roundReady(){
 	const my = this;
@@ -140,13 +122,6 @@ export function turnStart(){
 	/*for(i in my.game.robots){
 		my.readyRobot(my.game.robots[i]);
 	}*/
-}
-function turnHint(){
-	const my = this;
-	
-	my.byMaster('turnHint', {
-		hint: my.game.hint[my.game.meaned++]
-	}, true);
 }
 export function turnEnd(){
 	const my = this;
@@ -249,7 +224,10 @@ export function getScore(text, delay){
 
 	return Math.round(score * my.game.themeBonus);
 }
-/*exports.readyRobot = function(robot){
+/*const ROBOT_SEEK_DELAY = [ 5000, 3000, 1500, 700, 100 ];
+const ROBOT_CATCH_RATE = [ 0.05, 0.2, 0.4, 0.6, 0.99 ];
+const ROBOT_TYPE_COEF = [ 2000, 1200, 800, 300, 0 ];
+export function readyRobot(robot){
 	var my = this;
 	var level = robot.level;
 	var delay, text;
@@ -281,7 +259,7 @@ export function getScore(text, delay){
 	function changeBoard(){
 		robot._board = Math.floor(Math.random() * my.game.boards.length);
 	}
-};*/
+}*/
 function escapeHTML(str) {
     return (str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }

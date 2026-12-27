@@ -19,25 +19,19 @@
 import DB from '../Web/db.js';
 const len = Number(process.argv[2] || 10);
 
-DB.ready = function(){
+DB.ready = async function(){
 	let rank = 0;
 	let phit = 0;
 	
-	DB.kkutu['ko'].find([ 'hit', { $gt: 0 } ]).sort([ 'hit', -1 ]).limit(len).on(($res) => {
-		let c;
-		const res = [];
-		
-		for(const i in $res){
-			const $o = $res[i];
-			if(phit == $o.hit){
-				c = rank;
-			}else{
-				c = rank = Number(i) + 1;
-				phit = $o.hit;
-			}
-			res.push(`${c  }위. ${$o._id  } (${$o.hit  })`);
+	const $res = await DB.kkutu['ko'].find([ 'hit', { $gte: 1 } ]).sort([ 'hit', -1 ]).limit(len).run();
+	
+	$res.forEach(({ _id, hit }, i) => {
+		// 히트 수가 같으면 순위도 같다.
+		if(phit != hit){
+			rank = i + 1;
+			phit = hit;
 		}
-		console.log(res.join('\n'));
-		process.exit();
+		console.log(`${rank}위. ${_id} (${hit})`);
 	});
+	process.exit();
 };

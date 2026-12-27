@@ -35,6 +35,7 @@ import * as Const from '../const.js';
 import * as JLog from '../sub/jjlog.js';
 import * as WebInit from '../sub/webinit.js';
 import Secure from '../sub/secure.js';
+import { background } from '../sub/collection.js';
 import DB from './db.js';
 import * as Major from './routes/major.js';
 import * as Consume from './routes/consume.js';
@@ -110,44 +111,43 @@ Admin.run(Server, page);
 await Login.run(Server, page);
 
 // Show the game screen if a server is selected, otherwise show the portal.
-Server.get("/", (req, res) => {
+Server.get("/", async (req, res) => {
 	const server = req.query.server;
 
-	DB.session.findOne([ '_id', req.session.id ]).on(($ses) => {
-		let id = req.session.id;
+	const $ses = await DB.session.findOne([ '_id', req.session.id ]).run();
+	let id = req.session.id;
 
-		if($ses && $ses.profile){
-			if(!global.isPublic) $ses.profile.sid = $ses._id;
-			req.session.profile = $ses.profile;
-			id = $ses.profile.sid;
-		}else{
-			delete req.session.profile;
-		}
-		page(req, res, Const.MAIN_PORTS[server] ? "kkutu" : "portal", {
-			_page: "kkutu",
-			_id: id,
-			PORT: Const.MAIN_PORTS[server],
-			ROOM_PORT: Const.ROOM_PORTS[server],
-			HOST: req.hostname,
-			PROTOCOL: Const.IS_SECURED || Const.WAF ? "wss" : "ws",
-			MOREMI_PART: Const.MOREMI_PART,
-			AVAIL_EQUIP: Const.AVAIL_EQUIP,
-			CATEGORIES: Const.CATEGORIES,
-			GROUPS: Const.GROUPS,
-			MODE: Const.GAME_TYPE,
-			RULE: Const.RULE,
-			OPTIONS: Const.OPTIONS,
-			NICKNAME_LIMIT: GLOBAL.NICKNAME_LIMIT,
-			KO_INJEONG: Const.KO_INJEONG,
-			EN_INJEONG: Const.EN_INJEONG,
-			KO_THEME: Const.KO_THEME,
-			EN_THEME: Const.EN_THEME,
-			IJP_EXCEPT: Const.IJP_EXCEPT,
-			ogImage: "https://kkutu.delzb.app/img/kkutu/logo.png",
-			ogURL: "https://kkutu.delzb.app/",
-			ogTitle: "글자로 놀자! 끄투 온라인",
-			ogDescription: "끝말잇기가 이렇게 박진감 넘치는 게임이었다니!"
-		});
+	if($ses && $ses.profile){
+		if(!global.isPublic) $ses.profile.sid = $ses._id;
+		req.session.profile = $ses.profile;
+		id = $ses.profile.sid;
+	}else{
+		delete req.session.profile;
+	}
+	page(req, res, Const.MAIN_PORTS[server] ? "kkutu" : "portal", {
+		_page: "kkutu",
+		_id: id,
+		PORT: Const.MAIN_PORTS[server],
+		ROOM_PORT: Const.ROOM_PORTS[server],
+		HOST: req.hostname,
+		PROTOCOL: Const.IS_SECURED || Const.WAF ? "wss" : "ws",
+		MOREMI_PART: Const.MOREMI_PART,
+		AVAIL_EQUIP: Const.AVAIL_EQUIP,
+		CATEGORIES: Const.CATEGORIES,
+		GROUPS: Const.GROUPS,
+		MODE: Const.GAME_TYPE,
+		RULE: Const.RULE,
+		OPTIONS: Const.OPTIONS,
+		NICKNAME_LIMIT: GLOBAL.NICKNAME_LIMIT,
+		KO_INJEONG: Const.KO_INJEONG,
+		EN_INJEONG: Const.EN_INJEONG,
+		KO_THEME: Const.KO_THEME,
+		EN_THEME: Const.EN_THEME,
+		IJP_EXCEPT: Const.IJP_EXCEPT,
+		ogImage: "https://kkutu.delzb.app/img/kkutu/logo.png",
+		ogURL: "https://kkutu.delzb.app/",
+		ogTitle: "글자로 놀자! 끄투 온라인",
+		ogDescription: "끝말잇기가 이렇게 박진감 넘치는 게임이었다니!"
 	});
 });
 
@@ -176,7 +176,7 @@ if((Const.IS_SECURED || Const.WAF) && !GLOBAL.KKT_PORTAL_BEHIND_PROXY) {
 
 function onDBReady(){
 	setInterval(() => {
-		DB.session.remove([ 'createdAt', { $lte: Date.now() - 1000 * SESSION_TTL } ]).on();
+		DB.session.remove([ 'createdAt', { $lte: Date.now() - 1000 * SESSION_TTL } ]).send();
 	}, 600000);
 	setInterval(() => {
 		for(const server of gameServers){
@@ -186,7 +186,7 @@ function onDBReady(){
 		}
 	}, 4000);
 	JLog.success("DB is ready.");
-	DB.kkutu_shop_desc.find().on(WebInit.setShopItems);
+	background(DB.kkutu_shop_desc.find().run().then(WebInit.setShopItems));
 }
 // Session cookie signing key. Uses KKT_SESSION_SECRET or global.json's SESSION_SECRET.
 // If unset, generates a random secret in Redis so all web workers share it and logins persist across restarts.

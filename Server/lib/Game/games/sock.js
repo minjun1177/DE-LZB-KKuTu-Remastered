@@ -16,8 +16,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { setTimeout as sleep } from 'node:timers/promises';
 import * as Const from '../../const.js';
-import * as Lizard from '../../sub/lizard.js';
 import * as Input from './_input.js';
 let DB;
 const KO_MORSE = {".-..":"ㄱ", "..-.":"ㄴ", "-...":"ㄷ", "...-":"ㄹ", "--":"ㅁ", ".--":"ㅂ", "--.":"ㅅ", "-.-":"ㅇ", ".--.":"ㅈ", "-.-.":"ㅊ", "-..-":"ㅋ", "--..":"ㅌ", "---":"ㅍ", ".---":"ㅎ", ".":"ㅏ", "..":"ㅑ", "-":"ㅓ", "...":"ㅕ", ".-":"ㅗ", "-.":"ㅛ", "....":"ㅜ", ".-.":"ㅠ", "-..":"ㅡ", "..-":"ㅣ", "--.-":"ㅐ", "-.--":"ㅔ" };
@@ -48,18 +48,12 @@ const LANG_STATS = { 'ko': {
 
 export function init(_DB, _DIC){
 	DB = _DB;
-	const DIC = _DIC;
 }
-export function getTitle(){
-	const R = new Lizard.Tail();
-	const my = this;
-	
-	setTimeout(() => {
-		R.go("①②③④⑤⑥⑦⑧⑨⑩");
-	}, 500);
-	return R;
+export async function getTitle(){
+	await sleep(500);
+	return "①②③④⑤⑥⑦⑧⑨⑩";
 }
-export function roundReady(){
+export async function roundReady(){
 	const my = this;
 	const words = [];
 	const conf = LANG_STATS[my.rule.lang];
@@ -70,22 +64,21 @@ export function roundReady(){
 	my.game.round++;
 	my.game.roundTime = my.time * 1000;
 	if(my.game.round <= my.round){
-		DB.kkutu[my.rule.lang].find([ '_id', conf.reg ], [ 'hit', { $gte: 1 } ], conf.add).limit(1234).on(($docs) => {
-			$docs = shuffle($docs);
-			while((w = $docs.shift())){
-				words.push(w._id);
-				const i = w._id.length;
-				if((len -= i) <= conf.min) break;
-			}
-			words.sort((a, b) => b.length - a.length);
-			my.game.words = [];
-			my.game.board = getBoard(words, conf.len);
-			my.byMaster('roundReady', {
-				round: my.game.round,
-				board: my.game.board
-			}, true);
-			my.game.turnTimer = setTimeout(my.turnStart, 2400);
-		});
+		const $docs = shuffle(await DB.kkutu[my.rule.lang].find([ '_id', conf.reg ], [ 'hit', { $gte: 1 } ], conf.add).limit(1234).run());
+		
+		while((w = $docs.shift())){
+			words.push(w._id);
+			const i = w._id.length;
+			if((len -= i) <= conf.min) break;
+		}
+		words.sort((a, b) => b.length - a.length);
+		my.game.words = [];
+		my.game.board = getBoard(words, conf.len);
+		my.byMaster('roundReady', {
+			round: my.game.round,
+			board: my.game.board
+		}, true);
+		my.game.turnTimer = setTimeout(my.turnStart, 2400);
 	}else{
 		my.roundEnd();
 	}
@@ -108,7 +101,7 @@ export function turnEnd(){
 	my.byMaster('turnEnd', {});
 	my.game._rrt = setTimeout(my.roundReady, 3000);
 }
-export function submit(client, text, data){
+export async function submit(client, text, data){
 	const my = this;
 	const play = (my.game.seq ? my.game.seq.includes(client.id) : false) || client.robot;
 	const originalText = text;
@@ -160,70 +153,38 @@ export function submit(client, text, data){
 	if(my.opts.onlylong) if(textlength < ONLYLONG_MIN && !client.robot) return client.chat(escapeHTML(chatText)); // onlylong
 	if(my.opts.onlyshort && !my.opts.onlylong) if(textlength > ONLYSHORT_MAX && !client.robot) return client.publish('turnError', { code: 411, value: escapeHTML(originalText) }, true); // onlyshort
 
-
-	DB.kkutu[my.rule.lang].findOne([ '_id', text ]).limit([ '_id', true ], [ 'flag', true ]).on(($doc) => {
-		if(!$doc && my.opts.nicknam){
-			DB.users.findOne([ 'nickname', text ]).limit([ 'nickname', true ]).on(($user) => {
-				checkWord($user && $user.nickname ? { _id: text, _nickname: true } : null);
-			});
-		}else checkWord($doc);
-	});
-	function checkWord($doc){
-		if(!my.game.board) return;
+	let $doc = await DB.kkutu[my.rule.lang].findOne([ '_id', text ]).limit([ '_id', true ], [ 'flag', true ]).run();
+	
+	if(!$doc && my.opts.nicknam){
+		const $user = await DB.users.findOne([ 'nickname', text ]).limit([ 'nickname', true ]).run();
 		
-		let newBoard = my.game.board;
-		let _newBoard = newBoard;
-		
-		if($doc){
-			if(my.opts.nonoinjeong && !$doc._nickname && !($doc.flag & Const.KOR_FLAG.INJEONG)){
-				client.publish('turnError', { code: 412, value: escapeHTML(text) }, true);
-				return;
-			}
-			const wl = $doc._id.split('');
-			for(const i in wl){
-				newBoard = newBoard.replace(wl[i], "");
-				if(newBoard == _newBoard){ // 그런 글자가 없다.
-					client.chat(chatText);
-					return;
-				}
-				_newBoard = newBoard;
-			}
-			// 성공
-			const score = my.getScore(text);
-			my.game.words.push(text);
-			my.game.board = newBoard;
-			client.game.score += score;
-			client.publish('turnEnd', {
-				target: client.id,
-				value: text,
-				score
-			}, true);
-			client.invokeWordPiece(text, 1.1);
-		}else{
-			client.chat(chatText);
-		}
+		if($user && $user.nickname) $doc = { _id: text, _nickname: true };
 	}
-	/*if((i = my.game.words.indexOf(text)) != -1){
-		score = my.getScore(text);
-		my.game.words.splice(i, 1);
-		client.game.score += score;
-		client.publish('turnEnd', {
-			target: client.id,
-			value: text,
-			score: score
-		}, true);
-		if(!my.game.words.length){
-			clearTimeout(my.game.qTimer);
-			my.turnEnd();
-		}
-		client.invokeWordPiece(text, 1.4);
-	}else{
-		client.chat(text);
-	}*/
+	if(!my.game.board) return;
+	if(!$doc) return client.chat(chatText);
+	if(my.opts.nonoinjeong && !$doc._nickname && !($doc.flag & Const.KOR_FLAG.INJEONG)){
+		client.publish('turnError', { code: 412, value: escapeHTML(text) }, true);
+		return;
+	}
+	let newBoard = my.game.board;
+	
+	for(const char of $doc._id.split('')){
+		if(!newBoard.includes(char)) return client.chat(chatText); // 그런 글자가 없다.
+		newBoard = newBoard.replace(char, "");
+	}
+	// 성공
+	const score = my.getScore(text);
+	my.game.words.push(text);
+	my.game.board = newBoard;
+	client.game.score += score;
+	client.publish('turnEnd', {
+		target: client.id,
+		value: text,
+		score
+	}, true);
+	client.invokeWordPiece(text, 1.1);
 }
 export function getScore(text, delay){
-	const my = this;
-
 	return Math.round(Math.pow(text.length - 1, 1.6) * 8);
 }
 function escapeHTML(str) {

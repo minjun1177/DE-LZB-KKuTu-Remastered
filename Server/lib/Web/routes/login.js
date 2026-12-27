@@ -24,17 +24,20 @@ import config from '../../sub/auth.json' with { type: 'json' };
 import { isInternalIp } from '../../sub/webinit.js';
 
 // Called by the strategies once the provider has identified the user.
-function process(req, accessToken, MainDB, $p, done) {
-    $p.token = accessToken;
-    $p.sid = req.session.id;
-
-    MainDB.users.findOne([ '_id', $p.id ]).on(($body) => {
+async function identify(req, accessToken, MainDB, $p, done){
+	try{
+		const $body = await MainDB.users.findOne([ '_id', $p.id ]).run();
+		
+		$p.token = accessToken;
+		$p.sid = req.session.id;
 		$p.nickname = $p.title = $p.name = ($body && $body.nickname) ? $body.nickname : $p.title || $p.name;
-		done(null, $p);
-    }, null, (err) => done(err || new Error("Failed to load the user")));
+	}catch(err){
+		return done(err);
+	}
+	done(null, $p);
 }
 // Passport issues a new session id while logging in, so the profile is stored after that.
-function finishLogin(req, res, next) {
+async function finishLogin(req, res){
 	const $p = req.user;
 	const previousId = $p.sid;
 	const now = Date.now();
@@ -43,13 +46,11 @@ function finishLogin(req, res, next) {
 	req.session.admin = GLOBAL.ADMIN.includes($p.id);
 	req.session.authType = $p.authType;
 	req.session.profile = $p;
-	MainDB.users.update([ '_id', $p.id ]).set([ 'lastLogin', now ]).on();
-	MainDB.session.remove([ '_id', previousId ]).on();
+	MainDB.users.update([ '_id', $p.id ]).set([ 'lastLogin', now ]).send();
+	MainDB.session.remove([ '_id', previousId ]).send();
 	// 세션이 DB에 저장된 뒤에 로그인을 끝내야 "/"로 돌아갔을 때 로그아웃 상태로 보이지 않는다.
-	MainDB.session.upsert([ '_id', $p.sid ]).set({
-		'profile': $p,
-		'createdAt': now
-	}).on(() => res.redirect('/'), null, (err) => next(err || new Error("Failed to save the session")));
+	await MainDB.session.upsert([ '_id', $p.sid ]).set({ profile: $p, createdAt: now }).run();
+	res.redirect('/');
 }
 
 export async function run(Server, page){
@@ -70,11 +71,11 @@ export async function run(Server, page){
 		try {
 			const auth = await import(`../auth/auth_${i}.js`);
 			Server.get(`/login/${auth.config.vendor}`, passport.authenticate(auth.config.vendor))
-			Server.get(`/login/${auth.config.vendor  }/callback`, passport.authenticate(auth.config.vendor, {
+			Server.get(`/login/${auth.config.vendor}/callback`, passport.authenticate(auth.config.vendor, {
 				failureRedirect: '/loginfail',
 				keepSessionInfo: true
 			}), finishLogin)
-			passport.use(new auth.config.strategy(auth.strategyConfig, auth.strategy(process, MainDB)));
+			passport.use(new auth.config.strategy(auth.strategyConfig, auth.strategy(identify, MainDB)));
 			strategyList[auth.config.vendor] = {
 				vendor: auth.config.vendor,
 				displayName: auth.config.displayName,
@@ -89,7 +90,7 @@ export async function run(Server, page){
 		}
 	}
 	
-	Server.get("/login", (req, res) => {
+	Server.get("/login", async (req, res) => {
 		if(global.isPublic){
 			page(req, res, "login", { '_id': req.session.id, 'text': req.query.desc, 'loginList': strategyList});
 		}else{
@@ -101,12 +102,11 @@ export async function run(Server, page){
 				id,
 				title: `LOCAL #${id}`
 			};
-			MainDB.session.upsert([ '_id', req.session.id ]).set([ 'profile', JSON.stringify(lp) ], [ 'createdAt', now ]).on(($res) => {
-				MainDB.users.update([ '_id', id ]).set([ 'lastLogin', now ]).on();
-				req.session.admin = true;
-				req.session.profile = lp;
-				res.redirect("/");
-			});
+			await MainDB.session.upsert([ '_id', req.session.id ]).set([ 'profile', JSON.stringify(lp) ], [ 'createdAt', now ]).run();
+			MainDB.users.update([ '_id', id ]).set([ 'lastLogin', now ]).send();
+			req.session.admin = true;
+			req.session.profile = lp;
+			res.redirect("/");
 		}
 	});
 

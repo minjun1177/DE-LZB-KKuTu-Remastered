@@ -16,8 +16,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { setTimeout as sleep } from 'node:timers/promises';
 import * as Const from '../../const.js';
-import * as Lizard from '../../sub/lizard.js';
 import * as Input from './_input.js';
 let DB;
 let DIC;
@@ -44,15 +44,10 @@ export function init(_DB, _DIC){
 	DB = _DB;
 	DIC = _DIC;
 }
-export function getTitle(){
-	const R = new Lizard.Tail();
-	const my = this;
-	
-	my.game.done = [];
-	setTimeout(() => {
-		R.go("①②③④⑤⑥⑦⑧⑨⑩");
-	}, 500);
-	return R;
+export async function getTitle(){
+	this.game.done = [];
+	await sleep(500);
+	return "①②③④⑤⑥⑦⑧⑨⑩";
 }
 export function roundReady(){
 	const my = this;
@@ -100,7 +95,7 @@ export function turnStart(force){
 		my.readyRobot(si);
 	}
 }
-export function turnEnd(){
+export async function turnEnd(){
 	const my = this;
 	const target = DIC[my.game.seq[my.game.turn]] || my.game.seq[my.game.turn];
 	let score;
@@ -116,18 +111,18 @@ export function turnEnd(){
 		score = Const.getPenalty(my.game.chain, target.game.score);
 		target.game.score += score;
 	}
-	getAuto.call(my, my.game.theme, 0).then((w) => {
-		my.byMaster('turnEnd', {
-			ok: false,
-			target: target ? target.id : null,
-			score,
-			hint: w
-		}, true);
-		my.game._rrt = setTimeout(my.roundReady, 3000);
-	});
 	clearTimeout(my.game.robotTimer);
+	const hint = await getAuto.call(my, my.game.theme, 0);
+	
+	my.byMaster('turnEnd', {
+		ok: false,
+		target: target ? target.id : null,
+		score,
+		hint
+	}, true);
+	my.game._rrt = setTimeout(my.roundReady, 3000);
 }
-export function submit(client, text, data){
+export async function submit(client, text, data){
 	const l = 'ko';
 	const my = this;
 	const tv = (new Date()).getTime();
@@ -166,74 +161,65 @@ export function submit(client, text, data){
 	const chatText = text; // 단어가 아닌 입력은 바꾸기 전의 글로 채팅한다.
 	if(!client.robot) text = Input.convertInput(text, my.rule.lang, my.opts);
 
-	if(isChainable(text, my.game.theme)){
-		if(my.game.chain.indexOf(text) == -1){
-			my.game.loading = true;
-			function onDB($doc){
-				function preApproved(){
-					if(my.game.late) return;
-					if(!my.game.chain) return;
-					
-					my.game.loading = false;
-					my.game.late = true;
-					clearTimeout(my.game.turnTimer);
-					const t = tv - my.game.turnAt;
-					const score = my.getScore(text, t);
-					my.game.chain.push(text);
-					my.game.roundTime -= t;
-					client.game.score += score;
-					client.publish('turnEnd', {
-						ok: true,
-						value: text,
-						mean: $doc.mean,
-						theme: $doc.theme,
-						wc: $doc.type,
-						score,
-						bonus: (my.game.mission === true) ? score - my.getScore(text, t, true) : 0
-					}, true);
-					if(my.game.mission === true){
-						my.game.mission = getMission(my.game.theme);
-					}
-					setTimeout(my.turnNext, my.game.turnTime / 6);
-					if(!client.robot){
-						client.invokeWordPiece(text, 1);
-					}
-				}
-				function denied(code){
-					my.game.loading = false;
-					client.publish('turnError', { code: code || 404, value: text }, true);
-				}
-				if($doc){
-					if(!my.opts.injeong && ($doc.flag & Const.KOR_FLAG.INJEONG)) denied();
-					else if(my.opts.nonoinjeong && !($doc.flag & Const.KOR_FLAG.INJEONG)) denied(412);
-					else if(my.opts.strict && (!$doc.type.match(Const.KOR_STRICT) || $doc.flag >= 4)) denied(406);
-					else if(my.opts.loanword && ($doc.flag & Const.KOR_FLAG.LOANWORD)) denied(405);
-					else preApproved();
-				}else{
-					handleNickname();
-				}
-				function handleNickname(){
-					if(!my.opts.nicknam) return handleUnknown();
-					DB.users.findOne([ 'nickname', text ]).limit([ 'nickname', true ]).on(($user) => {
-						if(!$user || !$user.nickname) return handleUnknown();
-						$doc = { mean: "User nickname", theme: "", type: "nickname" };
-						preApproved();
-					});
-				}
-				function handleUnknown(){
-					if(my.opts.nonoinjeong) return denied(412);
-					if(!my.opts.ggangganunknown) return denied();
-					// 완성된 글자인지는 isChainable에서 이미 확인했다.
-					$doc = { mean: "Non-dictionary word", theme: "", type: "unknown" };
-					preApproved();
-				}
-			}
-			DB.kkutu[l].findOne([ '_id', text ], [ 'type', Const.KOR_GROUP ]).on(onDB);
-		}else{
-			client.publish('turnError', { code: 409, value: text }, true);
-		}
+	if(!isChainable(text, my.game.theme)) return client.chat(chatText);
+	if(my.game.chain.indexOf(text) != -1) return client.publish('turnError', { code: 409, value: text }, true);
+	my.game.loading = true;
+	
+	const $doc = await DB.kkutu[l].findOne([ '_id', text ], [ 'type', Const.KOR_GROUP ]).run();
+	
+	if($doc){
+		if(!my.opts.injeong && ($doc.flag & Const.KOR_FLAG.INJEONG)) denied();
+		else if(my.opts.nonoinjeong && !($doc.flag & Const.KOR_FLAG.INJEONG)) denied(412);
+		else if(my.opts.strict && (!$doc.type.match(Const.KOR_STRICT) || $doc.flag >= 4)) denied(406);
+		else if(my.opts.loanword && ($doc.flag & Const.KOR_FLAG.LOANWORD)) denied(405);
+		else approved($doc);
+	}else if(my.opts.nicknam && await isNickname()){
+		approved({ mean: "User nickname", theme: "", type: "nickname" });
+	}else if(my.opts.nonoinjeong){
+		denied(412);
+	}else if(my.opts.ggangganunknown){
+		// 완성된 글자인지는 isChainable에서 이미 확인했다.
+		approved({ mean: "Non-dictionary word", theme: "", type: "unknown" });
 	}else{
-		client.chat(chatText);
+		denied();
+	}
+	async function isNickname(){
+		const $user = await DB.users.findOne([ 'nickname', text ]).limit([ 'nickname', true ]).run();
+		
+		return Boolean($user && $user.nickname);
+	}
+	function approved({ mean, theme, type }){
+		if(my.game.late) return;
+		if(!my.game.chain) return;
+		
+		my.game.loading = false;
+		my.game.late = true;
+		clearTimeout(my.game.turnTimer);
+		const t = tv - my.game.turnAt;
+		const score = my.getScore(text, t);
+		my.game.chain.push(text);
+		my.game.roundTime -= t;
+		client.game.score += score;
+		client.publish('turnEnd', {
+			ok: true,
+			value: text,
+			mean,
+			theme,
+			wc: type,
+			score,
+			bonus: (my.game.mission === true) ? score - my.getScore(text, t, true) : 0
+		}, true);
+		if(my.game.mission === true){
+			my.game.mission = getMission(my.game.theme);
+		}
+		setTimeout(my.turnNext, my.game.turnTime / 6);
+		if(!client.robot){
+			client.invokeWordPiece(text, 1);
+		}
+	}
+	function denied(code){
+		my.game.loading = false;
+		client.publish('turnError', { code: code || 404, value: text }, true);
 	}
 }
 export function getScore(text, delay, ignoreMission){
@@ -249,25 +235,25 @@ export function getScore(text, delay, ignoreMission){
 	}
 	return Math.round(score);
 }
-export function readyRobot(robot){
+export async function readyRobot(robot){
 	const my = this;
 	const level = robot.level;
 	let delay = ROBOT_START_DELAY[level];
-	let w, text;
+	let text;
 	
-	getAuto.call(my, my.game.theme, 2).then((list) => {
-		if(list.length){
-			list.sort((a, b) => b.hit - a.hit);
-			if(ROBOT_HIT_LIMIT[level] > list[0].hit) denied();
-			else pickList(list);
-		}else denied();
-	});
+	const list = await getAuto.call(my, my.game.theme, 2);
+	
+	if(!list.length) return denied();
+	list.sort((a, b) => b.hit - a.hit);
+	if(ROBOT_HIT_LIMIT[level] > list[0].hit) return denied();
+	pickList(list);
 	function denied(){
 		text = `${my.game.theme}... T.T`;
 		after();
 	}
 	function pickList(list){
-		if(list) w = list.shift();
+		const w = list.shift();
+		
 		if(w){
 			text = w._id;
 			delay += 500 * ROBOT_THINK_COEF[level] * Math.random() / Math.log(1.1 + w.hit);
@@ -426,19 +412,16 @@ function getMission(theme){
 	
 	return String.fromCharCode(44032 + 588 * (theme.charCodeAt(flag) - 4352));
 }
-function getAuto(theme, type){
+async function getAuto(theme, type){
 	/* type
 		0 무작위 단어 하나
 		1 존재 여부
 		2 단어 목록
 	*/
 	const my = this;
-	const R = new Lizard.Tail();
 	const bool = type == 1;
 	
 	const aqs = [[ '_id', toRegex(theme) ]];
-	let aft;
-	const lst = false;
 	
 	if(my.opts.nonoinjeong) aqs.push([ 'flag', { '$not': { '$nand': Const.KOR_FLAG.INJEONG } } ]);
 	else if(!my.opts.injeong) aqs.push([ 'flag', { '$nand': Const.KOR_FLAG.INJEONG } ]);
@@ -446,28 +429,10 @@ function getAuto(theme, type){
 	if(my.opts.strict) aqs.push([ 'type', Const.KOR_STRICT ], [ 'flag', { $lte: 3 } ]);
 	else aqs.push([ 'type', Const.KOR_GROUP ]);
 	if(my.game.chain) aqs.push([ '_id', { '$nin': my.game.chain } ]);
-	const raiser = DB.kkutu[my.rule.lang].find.apply(this, aqs).limit(bool ? 1 : 123);
-	switch(type){
-		case 0:
-		default:
-			aft = function($md){
-				R.go($md[Math.floor(Math.random() * $md.length)]);
-			};
-			break;
-		case 1:
-			aft = function($md){
-				R.go($md.length ? true : false);
-			};
-			break;
-		case 2:
-			aft = function($md){
-				R.go($md);
-			};
-			break;
-	}
-	raiser.on(aft);
+	const $md = await DB.kkutu[my.rule.lang].find(...aqs).limit(bool ? 1 : 123).run();
 	
-	return R;
+	if(bool) return $md.length > 0;
+	return (type == 2) ? $md : $md[Math.floor(Math.random() * $md.length)];
 }
 function getTheme(len, ex){
 	let res = "";

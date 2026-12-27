@@ -20,7 +20,7 @@ import { Pool } from 'pg';
 import { createClient } from 'redis';
 import GLOBAL from '../sub/global.json' with { type: 'json' };
 import * as JLog from '../sub/jjlog.js';
-import * as Collection from '../sub/collection.js';
+import { PostgresTable, RankingTable } from '../sub/collection.js';
 import '../sub/checkpub.js';
 
 const LANG = [ "ko", "en" ];
@@ -55,39 +55,38 @@ Pg.on('error', (err) => {
 // Redis is required (also serves as the web server session store). The client auto-retries until connected before startup.
 Redis.connect().then(connectPg);
 
-function connectPg(){
-	Pg.query("SELECT 1", (err) => {
-		if(err){
-			JLog.error(`Error when connect to PostgreSQL server: ${err} (retrying in 5 seconds)`);
-			setTimeout(connectPg, PG_RETRY_DELAY);
-			return;
-		}
-		createTables();
-		if(DB.ready) DB.ready(Redis, Pg);
-		else JLog.warn("DB.onReady was not defined yet.");
-	});
+async function connectPg(){
+	try{
+		await Pg.query("SELECT 1");
+	}catch(err){
+		JLog.error(`Error when connect to PostgreSQL server: ${err} (retrying in 5 seconds)`);
+		setTimeout(connectPg, PG_RETRY_DELAY);
+		return;
+	}
+	createTables();
+	if(DB.ready) DB.ready(Redis, Pg);
+	else JLog.warn("DB.onReady was not defined yet.");
 }
 function createTables(){
-	const redisAgent = new Collection.Agent("Redis", Redis);
-	const mainAgent = new Collection.Agent("Postgres", Pg);
+	const table = (name) => new PostgresTable(Pg, name);
 	
 	DB.kkutu = {};
 	DB.kkutu_cw = {};
 	DB.kkutu_manner = {};
 	
-	DB.redis = new redisAgent.Table("KKuTu_Score");
+	DB.redis = new RankingTable(Redis, "KKuTu_Score");
 	for(const lang of LANG){
-		DB.kkutu[lang] = new mainAgent.Table(`kkutu_${lang}`);
-		DB.kkutu_cw[lang] = new mainAgent.Table(`kkutu_cw_${lang}`);
-		DB.kkutu_manner[lang] = new mainAgent.Table(`kkutu_manner_${lang}`);
+		DB.kkutu[lang] = table(`kkutu_${lang}`);
+		DB.kkutu_cw[lang] = table(`kkutu_cw_${lang}`);
+		DB.kkutu_manner[lang] = table(`kkutu_manner_${lang}`);
 	}
-	DB.kkutu_injeong = new mainAgent.Table("kkutu_injeong");
-	DB.kkutu_shop = new mainAgent.Table("kkutu_shop");
-	DB.kkutu_shop_desc = new mainAgent.Table("kkutu_shop_desc");
+	DB.kkutu_injeong = table("kkutu_injeong");
+	DB.kkutu_shop = table("kkutu_shop");
+	DB.kkutu_shop_desc = table("kkutu_shop_desc");
 	
-	DB.session = new mainAgent.Table("session");
-	DB.users = new mainAgent.Table("users");
+	DB.session = table("session");
+	DB.users = table("users");
 	/* Enhanced User Block System [S] */
-	DB.ip_block = new mainAgent.Table("ip_block");
+	DB.ip_block = table("ip_block");
 	/* Enhanced User Block System [E] */
 }

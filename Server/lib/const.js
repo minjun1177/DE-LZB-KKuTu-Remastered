@@ -268,7 +268,7 @@ export const KOR_GROUP = new RegExp(`(,|^)(${[
 	"0", "1", "3", "7", "8", "11", "9",
 	"16", "15", "17", "2", "18", "20", "26", "19",
 	"INJEONG"
-].join('|')  })(,|$)`);
+].join('|')})(,|$)`);
 export const ENG_ID = /^[a-z]+$/i;
 export const KOR_FLAG = {
 	LOANWORD: 1, // 외래어

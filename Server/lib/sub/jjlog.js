@@ -34,7 +34,7 @@ async function sendDiscordWebhookOnJLog(whurl, type, message, color) {
 	// (임베드 필드는 1024자 제한이 있어 긴 오류 메시지를 그대로 넣으면 예외가 발생한다)
 	try {
 		let text = String(message == null ? "" : message);
-		if (text.length > 900) text = `${text.slice(0, 897)  }...`;
+		if (text.length > 900) text = `${text.slice(0, 897)}...`;
 		const dcwhclient = new WebhookClient({ url: whurl });
 		const dcwhembed = new EmbedBuilder()
 			.setTitle("JLog Alert")

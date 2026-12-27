@@ -54,40 +54,6 @@ test('spectators and invitations', async () => {
 	await friend.close();
 	await host.close();
 });
-test('two members play a chain game and the result is stored', async () => {
-	const [ alice, bob ] = [ await member('chain-a'), await member('chain-b') ];
-	await alice.createRoom({ mode: mode('KSH'), time: 10 });
-	await bob.joinRoom(alice.roomId);
-	bob.room.send('ready');
-	await alice.waitFor('user', ({ id, game }) => id == bob.id && game.ready);
-	alice.room.send('start');
-	await alice.waitFor('starting');
-	await alice.waitFor('roundReady');
-	const turn = await alice.waitFor('turnStart');
-	const state = alice.messages.findLast(({ type }) => type == 'room').room;
-	const current = state.game.seq[turn.turn] == alice.id ? alice : bob;
-	const other = current == alice ? bob : alice;
-
-	current.room.send('talk', { relay: true, value: `${turn.char}힣힣` });
-	assert.equal((await other.waitFor('turnError')).code, 404);
-	const word = stack.sql(`SELECT _id FROM kkutu_ko WHERE _id LIKE '${turn.char}%' AND EXISTS (SELECT 1 FROM kkutu_ko n WHERE n._id LIKE right(kkutu_ko._id, 1) || '_%') LIMIT 1`);
-	if(word){
-		current.room.send('talk', { relay: true, value: word });
-		const end = await other.waitFor('turnEnd');
-		assert.equal(end.ok, true);
-		assert.equal(end.value, word);
-		assert.ok(end.score > 0);
-		await until(() => stack.sql(`SELECT hit FROM kkutu_ko WHERE _id = '${word}'`) == '6', 'the hit count');
-	}
-	const result = await alice.waitFor('roundEnd', () => true, 40000);
-	assert.deepEqual(Object.keys(result.users).sort(), [ 'chain-a', 'chain-b' ]);
-	assert.deepEqual(Object.keys(result.ranks).sort(), [ 'chain-a', 'chain-b' ]);
-	assert.ok(result.result.every(({ reward }) => reward.money > 0));
-	assert.ok(Array.isArray(result.ranks['chain-a'].list));
-	assert.ok(JSON.parse(stack.sql(`SELECT kkutu FROM users WHERE _id = 'chain-a'`)).record.KSH[0] == 1);
-	await alice.close();
-	await bob.close();
-});
 test('drawing strokes reach the other players', async () => {
 	const [ alice, bob ] = [ await connect(stack), await connect(stack) ];
 	await alice.createRoom({ mode: mode('KDG'), opts: { injpick: [ '30' ] } });

@@ -225,11 +225,11 @@ function parseMap(map){
 		if(item4(s)) errors.push(`칸 정의 오류 ${JSON.stringify(s)}`);
 		for(let k = 0; k < s.len; k++){
 			const x = s.x + (s.dir ? 0 : k), y = s.y + (s.dir ? k : 0);
-			const key = `${x  },${y}`;
+			const key = `${x},${y}`;
 
 			if(x >= BOARD_SIZE || y >= BOARD_SIZE) errors.push(`${i}번 칸이 판 밖으로 나감 (${key})`);
-			if(cellDir[`${key  },${s.dir}`] !== undefined) errors.push(`${i}번 칸이 같은 방향 칸과 겹침 (${key})`);
-			cellDir[`${key  },${s.dir}`] = i;
+			if(cellDir[`${key},${s.dir}`] !== undefined) errors.push(`${i}번 칸이 같은 방향 칸과 겹침 (${key})`);
+			cellDir[`${key},${s.dir}`] = i;
 			s.cells.push(key);
 		}
 	});
@@ -408,7 +408,7 @@ function hasMeaning(mean, word){
 	return stripMarks(mean).split(word).join("").trim().length > 0;
 }
 function encodeBoard(map, words){
-	return map.slots.map((s, i) => `${slotCode(s)  },${words[i]}`).join("|");
+	return map.slots.map((s, i) => `${slotCode(s)},${words[i]}`).join("|");
 }
 // 저장 형식 문자열을 맵과 사전으로 점검한다. 오류 목록을 돌려준다. (뜻풀이가 없는 단어는 noMean에 모은다)
 function validateBoard(mapDef, data, meanOf, noMean){
@@ -430,7 +430,7 @@ function validateBoard(mapDef, data, meanOf, noMean){
 		if(seen[w]) errors.push(`판 안에서 중복: ${w}`);
 		seen[w] = true;
 		for(let k = 0; k < w.length; k++){
-			const key = `${x + (dir == 1 ? 0 : k)  },${y + (dir == 1 ? k : 0)}`;
+			const key = `${x + (dir == 1 ? 0 : k)},${y + (dir == 1 ? k : 0)}`;
 			if(grid[key] && grid[key] != w[k]) errors.push(`교차 글자 불일치 (${key}: ${grid[key]}/${w[k]})`);
 			grid[key] = w[k];
 		}
@@ -450,15 +450,15 @@ function drawBoard(map, words){
 		s.cells.forEach((key, k) => { grid[key] = words[i][k]; });
 	});
 	for(let y = 0; y < BOARD_SIZE; y++){
-		let line = `${y  } `;
-		for(let x = 0; x < BOARD_SIZE; x++) line += grid[`${x  },${y}`] || "　";
+		let line = `${y} `;
+		for(let x = 0; x < BOARD_SIZE; x++) line += grid[`${x},${y}`] || "　";
 		out.push(line);
 	}
 	return out.join("\n");
 }
 function clip(text, len){
 	text = String(text || "").replace(/\s+/g, " ");
-	return text.length > len ? `${text.slice(0, len - 1)  }…` : text;
+	return text.length > len ? `${text.slice(0, len - 1)}…` : text;
 }
 
 /* ---------------------------------------------------------------- DB */

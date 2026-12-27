@@ -58,7 +58,7 @@ const LANGS = {
 function columnsOf(lang){
 	const L = LANGS[lang];
 
-	return Object.keys(L.games).reduce((R, game) => R.concat(L.options.map((o) => ({ name: `${game  }_${o}`, game, option: o }))), []);
+	return Object.keys(L.games).reduce((R, game) => R.concat(L.options.map((o) => ({ name: `${game}_${o}`, game, option: o }))), []);
 }
 function subCharOf(game, char){
 	return Classic.getSubChar.call({ mode: Const.GAME_TYPE.indexOf(game) }, char);

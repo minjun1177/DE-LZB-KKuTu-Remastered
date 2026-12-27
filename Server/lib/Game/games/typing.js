@@ -18,7 +18,6 @@
 
 import '../../const.js';
 import * as TYL from './typing_const.js';
-import * as Lizard from '../../sub/lizard.js';
 let DB;
 let DIC;
 
@@ -53,78 +52,35 @@ export function init(_DB, _DIC){
 	DB = _DB;
 	DIC = _DIC;
 }
-export function getTitle(){
-	const R = new Lizard.Tail();
+export async function getTitle(){
 	const my = this;
-	let i, j;
+	const { round } = my;
 	// LZB - Added longword option, 코딩초보이슈, 이상한 로직이 있을 수 있음
 	
-	// if (my.opts.proverb && my.opts.longword) { // 둘다 누르면 안된다... 하지만 랜덤으로 나오게 수정 <- 코딩초보이슈 가능은 하지만 긴 단어때 속담처럼 나오는 이슈
-	// 	// if (Math.random() < 0.5){ // 속담
-	// 	if (false) { // for testing
-	// 		pick(TYL.PROVERBS[my.rule.lang]);
-	// 	} else { // 긴 단어
-	// 		DB.kkutu[my.rule.lang].find([ '_id', new RegExp(`^.{${LONGWORD_MIN_LENGTH},${LONGWORD_MAX_LENGTH}}$`) ], [ 'hit', { $gte: 1 } ]).limit(416).on(function($res){
-	// 			pick($res.map(function(item){ return item._id; }));
-	// 		});
-
-	// 	}
-	// }
-
-	if(my.opts.proverb) pick(TYL.PROVERBS[my.rule.lang]); // 속담
-
-	else if (my.opts.longword) { // 긴 단어
-		DB.kkutu[my.rule.lang].find([ '_id', new RegExp(`^.{${LONGWORD_MIN_LENGTH},${LONGWORD_MAX_LENGTH}}$`) ], [ 'hit', { $gte: 1 } ]).limit(416).on(($res) => {
-			pick($res.map((item) => item._id));
-		});
-	}
-
-	 // LZB - Added hard word
-	else if (my.opts.hard) { // 어려운 단어
-		pickHard();
-	}
-
-	else DB.kkutu[my.rule.lang].find([ '_id', new RegExp(`^.{${WORD_MIN_LENGTH},${WORD_MAX_LENGTH}}$`) ], [ 'hit', { $gte: 1 } ]).limit(416).on(($res) => { // 일반 단어
-		pick($res.map((item) => item._id));
-	});
-	function pick(list){
-		const data = [];
-		const len = list.length;
-		
-		for(i=0; i<my.round; i++){
-			const arr = [];
-			for(j=0; j<LIST_LENGTH; j++){
-				arr.push(list[Math.floor(Math.random() * len)]);
-			}
-			data.push(arr);
-		}
-		my.game.lists = data;
-		R.go("①②③④⑤⑥⑦⑧⑨⑩");
-	}
-
-	function pickHard(){ // LZB - Added hard word
-		const data = [];
-
-		for (i=0; i<my.round; i++){
-			const arr = [];
-			for (j=0; j<LIST_LENGTH; j++){
-				// String.fromCharCode(44032 + Math.floor(Math.random() * (55203 - 44032 + 1)));
-				let tmp = String.fromCharCode(44032 + Math.floor(Math.random() * (55203 - 44032 + 1)));
-				for (let k=0; k<HARD_LENGTH - 1; k++){
-					tmp = tmp.concat(String.fromCharCode(44032 + Math.floor(Math.random() * (55203 - 44032 + 1))));
-				}
-				arr.push(tmp);
-			}
-			data.push(arr);
-		}
-		my.game.lists = data;
-		R.go("①②③④⑤⑥⑦⑧⑨⑩");
-	}
-
 	traverse.call(my, (o) => {
 		o.game.spl = 0;
 	});
-	return R;
+	if(my.opts.proverb) my.game.lists = makeLists(pickFrom(TYL.PROVERBS[my.rule.lang])); // 속담
+	else if(my.opts.longword) my.game.lists = makeLists(pickFrom(await findWords(LONGWORD_MIN_LENGTH, LONGWORD_MAX_LENGTH))); // 긴 단어
+	else if(my.opts.hard) my.game.lists = makeLists(makeHardWord); // 어려운 단어
+	else my.game.lists = makeLists(pickFrom(await findWords(WORD_MIN_LENGTH, WORD_MAX_LENGTH))); // 일반 단어
+	return "①②③④⑤⑥⑦⑧⑨⑩";
+	
+	async function findWords(min, max){
+		const $res = await DB.kkutu[my.rule.lang].find([ '_id', new RegExp(`^.{${min},${max}}$`) ], [ 'hit', { $gte: 1 } ]).limit(416).run();
+		
+		return $res.map((item) => item._id);
+	}
+	function pickFrom(list){
+		return () => list[Math.floor(Math.random() * list.length)];
+	}
+	function makeHardWord(){ // LZB - Added hard word
+		return String.fromCharCode(...Array.from({ length: HARD_LENGTH }, () => 44032 + Math.floor(Math.random() * (55203 - 44032 + 1))));
+	}
+	// 라운드마다 단어 목록 하나
+	function makeLists(makeWord){
+		return Array.from({ length: round }, () => Array.from({ length: LIST_LENGTH }, makeWord));
+	}
 }
 export function roundReady(){
 	const my = this;
@@ -244,9 +200,6 @@ export function getScore(text){
 		case 'en': return len;
 		default: return r;
 	}
-}
-function escapeHTML(str) {
-    return (str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 // function decodeMorseInput(input, morseMap){ // LZB - Added Morse
 // 	var normalized;

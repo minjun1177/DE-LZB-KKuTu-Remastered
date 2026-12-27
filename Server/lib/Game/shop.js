@@ -70,9 +70,7 @@ function run(data){
 					[ 'term', Number(o.term) ],
 					[ 'desc', o.desc ],
 					[ 'updatedAt', new Date() ]
-				).soi(
-					[ 'hit', 0 ]
-				).on();
+				).send();
 			}
 			break;
 		default:

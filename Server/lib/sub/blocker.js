@@ -11,6 +11,7 @@
 import GLOBAL from './global.json' with { type: 'json' };
 import * as JLog from './jjlog.js';
 import * as DCWH from './dcwh.js';
+import { background } from './collection.js';
 import MainDB from '../Web/db.js';
 
 const BAD_CHAT_REGEXP = new RegExp([
@@ -71,36 +72,48 @@ function reject($c, reasonBlocked, ipBlockedUntil){
 	if($c.socket) $c.socket.close();
 }
 /**
- * Close connection if the connecting IP is blocked, otherwise call next.
+ * Check whether the connecting IP is blocked. If it is, the client is told and disconnected.
  * @param release	Whether to lift expired blocks (only the master receiving initial connections releases them)
+ * @returns whether the client may continue
  */
-export function checkIpBlock($c, next, release){
+export async function checkIpBlock($c, release){
 	const opts = GLOBAL.USER_BLOCK_OPTIONS || {};
 	const blockIp = $c.remoteAddress;
 
-	if(!opts.USE_MODULE) return next();
-	if(opts.BLOCK_IP_ONLY_FOR_GUEST && !$c.guest) return next();
-	if(!blockIp) return next();
+	if(!opts.USE_MODULE) return true;
+	if(opts.BLOCK_IP_ONLY_FOR_GUEST && !$c.guest) return true;
+	if(!blockIp) return true;
 
-	MainDB.ip_block.findOne([ '_id', blockIp ]).on(($body) => {
-		if(!$body || !$body.reasonBlocked) return next();
-		let ipBlockedUntil = Number($body.ipBlockedUntil);
-		if(isNaN(ipBlockedUntil)) ipBlockedUntil = 0;
-		if(ipBlockedUntil === -1 || ipBlockedUntil > Date.now()){
-			reject($c, $body.reasonBlocked, ipBlockedUntil);
-			DCWH.sendDiscordWebhookOnJoinBaneduser($c.id, blockIp, $body.reasonBlocked, $body.ipBlockedUntil || "Unknown", GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
-			return;
+	const $body = await MainDB.ip_block.findOne([ '_id', blockIp ]).run();
+	
+	if(!$body || !$body.reasonBlocked) return true;
+	const ipBlockedUntil = Number($body.ipBlockedUntil) || 0;
+	
+	if(ipBlockedUntil === -1 || ipBlockedUntil > Date.now()){
+		reject($c, $body.reasonBlocked, ipBlockedUntil);
+		DCWH.sendDiscordWebhookOnJoinBaneduser($c.id, blockIp, $body.reasonBlocked, $body.ipBlockedUntil || "Unknown", GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
+		return false;
+	}
+	if(release){
+		// Unban if the ban duration has expired or is invalid.
+		MainDB.ip_block.update([ '_id', blockIp ]).set([ 'ipBlockedUntil', 0 ], [ 'reasonBlocked', null ]).send();
+		if(ipBlockedUntil > 0){
+			JLog.info(`IP 주소 ${blockIp}의 이용제한이 해제되었습니다.`);
+			DCWH.sendDiscordWebhookOnIPUnban(blockIp, GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
 		}
-		if(release){
-			// Unban if the ban duration has expired or is invalid.
-			MainDB.ip_block.update([ '_id', blockIp ]).set([ 'ipBlockedUntil', 0 ], [ 'reasonBlocked', null ]).on();
-			if(ipBlockedUntil > 0){
-				JLog.info(`IP 주소 ${blockIp}의 이용제한이 해제되었습니다.`);
-				DCWH.sendDiscordWebhookOnIPUnban(blockIp, GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
-			}
-		}
-		next();
-	});
+	}
+	return true;
+}
+/** Stores a block; `until` is a timestamp or -1 for a permanent one. */
+export function blockIp(ip, reason, until){
+	background(save());
+	
+	async function save(){
+		const values = [ [ 'reasonBlocked', reason ], [ 'ipBlockedUntil', until ] ];
+		
+		if(await MainDB.ip_block.findOne([ '_id', ip ]).run()) await MainDB.ip_block.update([ '_id', ip ]).set(...values).run();
+		else await MainDB.ip_block.insert([ '_id', ip ], ...values).run();
+	}
 }
 /**
  * Count abusive chat occurrences toward the auto-ban threshold (MAX_BAD_COUNT_ON_CHAT times within BAD_CLEAR_SECOND).
@@ -132,8 +145,8 @@ export function applyAutoban($c, reasonKey){
 	if(!$c) return false;
 	if($c.admin || GLOBAL.ADMIN.indexOf($c.id) !== -1) return false;
 
-	const blockIp = $c.remoteAddress;
-	if(!blockIp) return false;
+	const address = $c.remoteAddress;
+	if(!address) return false;
 
 	const autoban = GLOBAL.AUTOBAN || {};
 	const reasonText = (autoban.AUTOBAN_REASON || {})[reasonKey] || reasonKey;
@@ -147,13 +160,10 @@ export function applyAutoban($c, reasonKey){
 		ipBlockedUntil = addDate(days);
 	}
 
-	MainDB.ip_block.findOne([ '_id', blockIp ]).on(($body) => {
-		if($body) MainDB.ip_block.update([ '_id', blockIp ]).set([ 'reasonBlocked', reasonBlocked ], [ 'ipBlockedUntil', ipBlockedUntil ]).on();
-		else MainDB.ip_block.insert([ '_id', blockIp ], [ 'reasonBlocked', reasonBlocked ], [ 'ipBlockedUntil', ipBlockedUntil ]).on();
-	});
-	DCWH.sendDiscordWebhookOnAutoban($c.id, blockIp, reasonText, GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
+	blockIp(address, reasonBlocked, ipBlockedUntil);
+	DCWH.sendDiscordWebhookOnAutoban($c.id, address, reasonText, GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
 	reject($c, reasonBlocked, ipBlockedUntil);
 
-	JLog.info(`[AutoBan] IP ${blockIp} blocked for ${$c.id} (${reasonText})`);
+	JLog.info(`[AutoBan] IP ${address} blocked for ${$c.id} (${reasonText})`);
 	return true;
 }

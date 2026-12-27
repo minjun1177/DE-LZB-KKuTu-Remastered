@@ -16,8 +16,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { setTimeout as sleep } from 'node:timers/promises';
 import * as Const from '../../const.js';
-import * as Lizard from '../../sub/lizard.js';
 import * as Input from './_input.js';
 let DB;
 let DIC;
@@ -45,14 +45,9 @@ export function init(_DB, _DIC){
 	DB = _DB;
 	DIC = _DIC;
 }
-export function getTitle(){
-	const R = new Lizard.Tail();
-	const my = this;
-	
-	setTimeout(() => {
-		R.go("①②③④⑤⑥⑦⑧⑨⑩");
-	}, 500);
-	return R;
+export async function getTitle(){
+	await sleep(500);
+	return "①②③④⑤⑥⑦⑧⑨⑩";
 }
 export function roundReady(){
 	const my = this;
@@ -100,7 +95,7 @@ export function turnStart(force){
 		my.readyRobot(si);
 	}
 }
-export function turnEnd(){
+export async function turnEnd(){
 	const my = this;
 	const target = DIC[my.game.seq[my.game.turn]] || my.game.seq[my.game.turn];
 	let score;
@@ -116,19 +111,18 @@ export function turnEnd(){
 		score = Const.getPenalty(my.game.chain, target.game.score);
 		target.game.score += score;
 	}
-	getAuto.call(my, my.game.theme, 0).then((w) => {
-		my.byMaster('turnEnd', {
-			ok: false,
-			target: target ? target.id : null,
-			score,
-			hint: w
-		}, true);
-		my.game._rrt = setTimeout(my.roundReady, 3000);
-	});
 	clearTimeout(my.game.robotTimer);
+	const hint = await getAuto.call(my, my.game.theme, 0);
+	
+	my.byMaster('turnEnd', {
+		ok: false,
+		target: target ? target.id : null,
+		score,
+		hint
+	}, true);
+	my.game._rrt = setTimeout(my.roundReady, 3000);
 }
-export function submit(client, text, data){
-	let l;
+export async function submit(client, text, data){
 	const my = this;
 	const tv = (new Date()).getTime();
 	const mgt = my.game.seq[my.game.turn];
@@ -170,57 +164,52 @@ export function submit(client, text, data){
 	if(my.opts.onlylong) if(textlength < ONLYLONG_MIN && !client.robot) return client.publish('turnError', { code: 410, value: escapeHTML(originalText) }, true); // onlylong
 	if(my.opts.onlyshort && !my.opts.onlylong) if(textlength > ONLYSHORT_MAX && !client.robot) return client.publish('turnError', { code: 411, value: escapeHTML(originalText) }, true); // onlyshort
 
-	if(my.game.chain.indexOf(text) == -1){ // 사용된 단어?
-		l = my.rule.lang;
-		my.game.loading = true;
-		function onDB($doc){
-			function preApproved(){
-				if(my.game.late) return;
-				if(!my.game.chain) return;
-				
-				my.game.loading = false;
-				my.game.late = true;
-				clearTimeout(my.game.turnTimer);
-				const t = tv - my.game.turnAt;
-				const score = my.getScore(text, t);
-				my.game.chain.push(text);
-				my.game.roundTime -= t;
-				client.game.score += score;
-				client.publish('turnEnd', {
-					ok: true,
-					value: text,
-					mean: $doc.mean,
-					theme: $doc.theme,
-					wc: $doc.type,
-					score,
-					bonus: (my.game.mission === true) ? score - my.getScore(text, t, true) : 0,
-					baby: $doc.baby
-				}, true);
-				if(my.game.mission === true){
-					my.game.mission = getMission(my.rule.lang, my.opts.easymission, my.opts.mission);
-				}
-				setTimeout(my.turnNext, my.game.turnTime / 6);
-				if(!client.robot){
-					client.invokeWordPiece(text, 1);
-					DB.kkutu[l].update([ '_id', text ]).set([ 'hit', $doc.hit + 1 ]).on();
-				}
-			}
-			function denied(code){
-				my.game.loading = false;
-				client.publish('turnError', { code: code || 404, value: text }, true);
-			}
-			if($doc){ // $doc (단어 데이터) 가 존재하는가
-				if($doc.theme.match(toRegex(my.game.theme)) == null) denied(407);
-				else preApproved();
-			}else{
-				denied();
-			}
+	if(my.game.chain.indexOf(text) != -1) return client.publish('turnError', { code: 409, value: text }, true); // 사용된 단어?
+	my.game.loading = true;
+	
+	const l = my.rule.lang;
+	const $doc = await DB.kkutu[l].findOne([ '_id', text ],
+		(l == "ko") ? [ 'type', Const.KOR_GROUP ] : [ '_id', Const.ENG_ID ]
+	).run();
+	
+	// $doc (단어 데이터) 가 존재하는가
+	if(!$doc) denied();
+	else if($doc.theme.match(toRegex(my.game.theme)) == null) denied(407);
+	else approved();
+	function approved(){
+		if(my.game.late) return;
+		if(!my.game.chain) return;
+		
+		my.game.loading = false;
+		my.game.late = true;
+		clearTimeout(my.game.turnTimer);
+		const t = tv - my.game.turnAt;
+		const score = my.getScore(text, t);
+		my.game.chain.push(text);
+		my.game.roundTime -= t;
+		client.game.score += score;
+		client.publish('turnEnd', {
+			ok: true,
+			value: text,
+			mean: $doc.mean,
+			theme: $doc.theme,
+			wc: $doc.type,
+			score,
+			bonus: (my.game.mission === true) ? score - my.getScore(text, t, true) : 0,
+			baby: $doc.baby
+		}, true);
+		if(my.game.mission === true){
+			my.game.mission = getMission(my.rule.lang, my.opts.easymission, my.opts.mission);
 		}
-		DB.kkutu[l].findOne([ '_id', text ],
-			(l == "ko") ? [ 'type', Const.KOR_GROUP ] : [ '_id', Const.ENG_ID ]
-		).on(onDB);
-	}else{
-		client.publish('turnError', { code: 409, value: text }, true);
+		setTimeout(my.turnNext, my.game.turnTime / 6);
+		if(!client.robot){
+			client.invokeWordPiece(text, 1);
+			DB.kkutu[l].update([ '_id', text ]).set([ 'hit', $doc.hit + 1 ]).send();
+		}
+	}
+	function denied(code){
+		my.game.loading = false;
+		client.publish('turnError', { code: code || 404, value: text }, true);
 	}
 }
 export function getScore(text, delay, ignoreMission){
@@ -236,25 +225,25 @@ export function getScore(text, delay, ignoreMission){
 	}
 	return Math.round(score);
 }
-export function readyRobot(robot){
+export async function readyRobot(robot){
 	const my = this;
 	const level = robot.level;
 	let delay = ROBOT_START_DELAY[level];
-	let w, text;
+	let text;
 	
-	getAuto.call(my, my.game.theme, 2).then((list) => {
-		if(list.length){
-			list.sort((a, b) => b.hit - a.hit);
-			if(ROBOT_HIT_LIMIT[level] > list[0].hit) denied();
-			else pickList(list);
-		}else denied();
-	});
+	const list = await getAuto.call(my, my.game.theme, 2);
+	
+	if(!list.length) return denied();
+	list.sort((a, b) => b.hit - a.hit);
+	if(ROBOT_HIT_LIMIT[level] > list[0].hit) return denied();
+	pickList(list);
 	function denied(){
 		text = "... T.T";
 		after();
 	}
 	function pickList(list){
-		if(list) w = list.shift();
+		const w = list.shift();
+		
 		if(w){
 			text = w._id;
 			delay += 500 * ROBOT_THINK_COEF[level] * Math.random() / Math.log(1.1 + w.hit);
@@ -420,41 +409,20 @@ function getMission(l, ezm, mis){
 	if(!arr) return "-";
 	return arr[Math.floor(Math.random() * arr.length)];
 }
-function getAuto(theme, type){
+async function getAuto(theme, type){
 	/* type
 		0 무작위 단어 하나
 		1 존재 여부
 		2 단어 목록
 	*/
 	const my = this;
-	const R = new Lizard.Tail();
 	const bool = type == 1;
 	
 	const aqs = [[ 'theme', toRegex(theme) ]];
-	let aft;
-	const lst = false;
 	
 	if(my.game.chain) aqs.push([ '_id', { '$nin': my.game.chain } ]);
-	const raiser = DB.kkutu[my.rule.lang].find.apply(this, aqs).limit(bool ? 1 : 123);
-	switch(type){
-		case 0:
-		default:
-			aft = function($md){
-				R.go($md[Math.floor(Math.random() * $md.length)]);
-			};
-			break;
-		case 1:
-			aft = function($md){
-				R.go($md.length ? true : false);
-			};
-			break;
-		case 2:
-			aft = function($md){
-				R.go($md);
-			};
-			break;
-	}
-	raiser.on(aft);
+	const $md = await DB.kkutu[my.rule.lang].find(...aqs).limit(bool ? 1 : 123).run();
 	
-	return R;
+	if(bool) return $md.length > 0;
+	return (type == 2) ? $md : $md[Math.floor(Math.random() * $md.length)];
 }

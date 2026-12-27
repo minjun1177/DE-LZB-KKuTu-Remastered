@@ -9,7 +9,7 @@ import * as Classic from '../Game/games/classic.js';
 // submit()이 사전에서 조회한 단어를 반환한다. 조회 없이 끝났다면 null.
 function submitted(text, { mode = 'KSH', char, opts = { hanyungta: true }, robot = false }){
 	let looked = null;
-	const table = { findOne: (q) => ({ on: () => { looked = q[1]; } }) };
+	const table = { findOne: (q) => { looked = q[1]; return { run: () => new Promise(() => {}) }; } };
 	Classic.init({ kkutu: { ko: table, en: table } }, {});
 	const client = { id: 'u1', robot, chat(){}, publish(){} };
 	const room = {

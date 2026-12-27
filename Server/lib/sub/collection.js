@@ -16,37 +16,35 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-const DEBUG = true;
-
 import _Escape from 'pg-escape';
-const Escape = function(str){
-	let i = 1;
-	const args = arguments;
+import * as JLog from './jjlog.js';
+
+/** Fills in the placeholders %% %s %I %L %Q %k %K %V. */
+function Escape(str, ...args){
+	let i = 0;
 	
 	return str.replace(/%([%sILQkKV])/g, (_, type) => {
-		if ('%' == type) return '%';
-
+		if(type == '%') return '%';
+		
 		const arg = args[i++];
-		switch (type) {
-		  case 's': return _Escape.string(arg);
-		  case 'I': return _Escape.ident(arg);
-		  case 'L': return _Escape.literal(arg);
-		  case 'Q': return _Escape.dollarQuotedString(arg);
-		  case 'k': return _Escape.asSKey(arg);
-		  case 'K': return _Escape.asKey(arg);
-		  case 'V': return _Escape.asValue(arg);
+		switch(type){
+			case 's': return _Escape.string(arg);
+			case 'I': return _Escape.ident(arg);
+			case 'L': return _Escape.literal(arg);
+			case 'Q': return _Escape.dollarQuotedString(arg);
+			case 'k': return _Escape.asSKey(arg);
+			case 'K': return _Escape.asKey(arg);
+			case 'V': return _Escape.asValue(arg);
 		}
 	});
-};
-import * as Lizard from './lizard.js';
-import * as JLog from './jjlog.js';
+}
 
 // (JSON ENDPOINT) KEY
 _Escape.asSKey = function(val){
 	if(val.indexOf(".") == -1) return _Escape.asKey(val);
 	const c = val.split('.').map((item, x) => x ? _Escape.literal(item) : _Escape.ident(item));
 	
-	return `${c.slice(0, c.length - 1).join('->')  }->>${c[c.length - 1]}`;
+	return `${c.slice(0, c.length - 1).join('->')}->>${c[c.length - 1]}`;
 };
 // KEY
 _Escape.asKey = function(val){
@@ -54,7 +52,7 @@ _Escape.asKey = function(val){
 		const v = _Escape.ident(val);
 		
 		if(v.charAt(0) == "\"") return v;
-		else return `"${v  }"`;
+		else return `"${v}"`;
 	}
 	const ar = val.split('.'), aEnd = ar.pop();
 	
@@ -66,31 +64,34 @@ _Escape.asValue = function(val){
 	
 	// Converting null to JSON stores the string 'null', making cleared ban reasons appear populated.
 	if(val === null || val === undefined) return "NULL";
-	if(val instanceof Array) return _Escape.literal(`{${val.join(',')  }}`);
+	if(val instanceof Array) return _Escape.literal(`{${val.join(',')}}`);
 	if(type == 'number') return val;
 	if(type == 'string') return _Escape.literal(val);
 	return _Escape.literal(JSON.stringify(val));
 };
 
-global.getType = function(obj){
-	if(obj === undefined) return "";
-	const s = obj.constructor.toString();
-	
-	return s.slice(9, s.indexOf("("));
-};
-function query(_q){
-	const res = [];
-	
-	for(const i in _q) if(_q[i]) res.push(_q[i]);
-	
-	return res;
+/** Rejection reason of a failed query. The failure has already been logged. */
+export class DatabaseError extends Error {
+	constructor(cause){
+		super(String(cause), { cause });
+		this.name = "DatabaseError";
+	}
 }
-function oQuery(_q){
-	const res = [];
-	
-	for(const i in _q) if(_q[i]) res.push([ i, _q[i] ]);
-	
-	return res;
+export function ignoreDatabaseError(err){
+	if(!(err instanceof DatabaseError)) throw err;
+}
+/**
+ * For work nobody waits for. A failed query must not take the process down; any other error still does.
+ * Returns the same promise, so that a caller may wait for it after all.
+ */
+export function background(promise){
+	promise.catch(ignoreDatabaseError);
+	return promise;
+}
+// Queries take either pairs ([ key, value ], ...) or one object. Empty pairs are skipped.
+function toPairs(args){
+	if(Array.isArray(args[0])) return args.filter(Boolean);
+	return Object.entries(args[0] ?? {}).filter(([ , value ]) => value);
 }
 function uQuery(q, id){
 	const res = [];
@@ -165,15 +166,13 @@ function sqlSet(q, inc){
 		JLog.warn("[sqlSet] Invalid query.");
 		return null;
 	}
-	const doN = inc ? function(k, v){
-		return Escape("%K=%K+%V", k, k, v);
-	} : function(k, v){
-		return Escape("%K=%V", k, v);
-	}, doJ = inc ? function(k, p, ok, v){
+	function doN(k, v){
+		return inc ? Escape("%K=%K+%V", k, k, v) : Escape("%K=%V", k, v);
+	}
+	function doJ(k, p, v){
+		if(!inc) return Escape("%K=jsonb_set(%K,%V,%V,true)", k, k, p, v);
 		JLog.warn("[sqlSet] Cannot increase a value in JSON object.");
-		return null; //Escape("%K=jsonb_set(%K,%V,CAST(CAST(%k AS bigint)+%V AS text),true)", k, k, p, ok, Number(v));
-	} : function(k, p, ok, v){
-		return Escape("%K=jsonb_set(%K,%V,%V,true)", k, k, p, v);
+		return null;
 	}
 	return q.map((item) => {
 		const c = item[0].split('.');
@@ -186,7 +185,7 @@ function sqlSet(q, inc){
 			2. 한 쿼리에 여러 값을 수정할 수 없다.
 		*/
 		if(typeof item[1] == 'number') item[1] = item[1].toString();
-		return doJ(c[0], c.slice(1), item[0], item[1]);
+		return doJ(c[0], c.slice(1), item[1]);
 	}).join(', ');
 }
 function sqlIK(q){
@@ -195,225 +194,165 @@ function sqlIK(q){
 function sqlIV(q){
 	return q.map((item) => Escape("%V", item[1])).join(', ');
 }
-function isDataAvailable(data, chk){
-	if(data == null) return false;
-	for(const i in chk){
-		let cursor = data;
-		const path = i.split(".");
-		for(const j in path){
-			if(cursor[path[j]] === null) return false;
-			if(cursor.hasOwnProperty(path[j]) == chk[i]) cursor = data[path[j]];
-			else return false;
+
+class Query {
+	#origin;
+	#table;
+	#mode;
+	#where;
+	#fields = [];
+	#count;
+	#order;
+	#set;
+	#inc;
+	
+	constructor(origin, table, mode, where){
+		this.#origin = origin;
+		this.#table = table;
+		this.#mode = mode;
+		this.#where = where;
+	}
+	/** Either the number of rows or the fields to read: `limit(20)`, `limit([ 'money', true ], [ 'box', true ])` */
+	limit(...args){
+		if(typeof args[0] == 'number') this.#count = args[0];
+		else this.#fields = [ ...args.filter(Boolean), [ '_id', true ] ];
+		return this;
+	}
+	/** `sort([ 'hit', -1 ])`: 1 for ascending, -1 for descending */
+	sort(...args){
+		this.#order = toPairs(args);
+		return this;
+	}
+	/** Values for update and upsert */
+	set(...args){
+		this.#set = toPairs(args);
+		return this;
+	}
+	/** Amounts to add in an update */
+	inc(...args){
+		this.#inc = toPairs(args);
+		return this;
+	}
+	toString(){
+		const where = () => Escape(" WHERE %s", sqlWhere(this.#where));
+		
+		switch(this.#mode){
+			case "findOne":
+			case "find": {
+				const count = (this.#mode == "findOne") ? 1 : this.#count;
+				let sql = Escape("SELECT %s FROM %I", sqlSelect(this.#fields), this.#table) + where();
+				
+				if(this.#order) sql += Escape(" ORDER BY %s", this.#order.map(([ key, direction ]) => key + ((direction == 1) ? ' ASC' : ' DESC')).join(','));
+				if(count) sql += Escape(" LIMIT %V", count);
+				return sql;
+			}
+			case "insert":
+				return Escape("INSERT INTO %I (%s) VALUES (%s)", this.#table, sqlIK(this.#where), sqlIV(this.#where));
+			case "update":
+				return Escape("UPDATE %I SET %s", this.#table, this.#inc ? sqlSet(this.#inc, true) : sqlSet(this.#set)) + where();
+			case "upsert": {
+				// 업데이트 대상을 항상 _id(q의 가장 앞 값)로 가리키는 것으로 가정한다.
+				const values = uQuery(this.#set, this.#where[0][1]);
+				
+				return Escape("INSERT INTO %I (%s) VALUES (%s)", this.#table, sqlIK(values), sqlIV(values))
+					+ Escape(" ON CONFLICT (_id) DO UPDATE SET %s", sqlSet(this.#set));
+			}
+			case "remove":
+				return Escape("DELETE FROM %I", this.#table) + where();
+			default:
+				throw new Error(`Unhandled mode: ${this.#mode}`);
 		}
 	}
-	
-	return true;
-}
-export function Agent(type, origin){
-	const my = this;
-	
-	this.RedisTable = function(key){
-		const my = this;
+	/**
+	 * Runs the query. Resolves the row (or undefined) for findOne, otherwise the rows
+	 * with the number of affected rows as `rowCount`. Rejects with a DatabaseError.
+	 */
+	async run(){
+		const res = await execute(this.#origin, this.toString());
 		
-		// A Redis failure must not stop a game, so it is logged and treated as "no data".
-		function run(command, onDone){
-			command.then(onDone, (err) => {
-				JLog.error(`Error from Redis: ${err}`);
-				onDone(null);
-			});
-		}
-		// Scores have always been sent to the client as strings.
-		function toList(items, rank){
-			return items.map((item) => ({ id: item.value, rank: rank++, score: String(item.score) }));
-		}
-		my.putGlobal = function(id, score){
-			const R = new Lizard.Tail();
-			
-			run(origin.zAdd(key, { score, value: id }), () => {
-				R.go(id);
-			});
-			return R;
-		};
-		my.getGlobal = function(id){
-			const R = new Lizard.Tail();
-			
-			run(origin.zRevRank(key, id), (res) => {
-				R.go(res);
-			});
-			return R;
-		};
-		my.getPage = function(pg, lpp){
-			const R = new Lizard.Tail();
-			
-			run(origin.zRangeWithScores(key, pg * lpp, (pg + 1) * lpp - 1, { REV: true }), (res) => {
-				R.go({ page: pg, data: toList(res || [], pg * lpp) });
-			});
-			return R;
-		};
-		my.getSurround = function(id, rv){
-			const R = new Lizard.Tail();
-			
-			rv = rv || 8;
-			run(origin.zRevRank(key, id), (res) => {
-				const from = Math.max(0, (Number(res) || 0) - Math.round(rv / 2 + 1));
-				
-				run(origin.zRangeWithScores(key, from, from + rv - 1, { REV: true }), (res) => {
-					R.go({ target: id, data: toList(res || [], from) });
-				});
-			});
-			return R;
-		};
-	};
-	this.PostgresTable = function(col){
-		const my = this;
-		const pointer = function(mode, q, flag){
-			const _my = this;
-			/* on: 입력받은 쿼리를 실행시킨다.
-				@f		콜백 함수
-				@chk	정보가 유효할 조건
-				@onFail	유효하지 않은 정보일 경우에 대한 콜백 함수
-			*/
-			_my.second = {};
-			_my.sorts = null;
-			
-			this.on = function(f, chk, onFail){
-				let sql;
-				let sq = _my.second['$set'];
-				let uq;
-				
-				function preCB(err, res){
-					if(err){
-						JLog.error(`Error when querying: ${sql}`);
-						JLog.error(`Context: ${err.toString()}`);
-						if(onFail){
-							JLog.log("onFail calling...");
-							onFail(err);
-						}
-						return;
-					}
-					if(res){
-						if(mode == "findOne"){
-							if(res.rows) res = res.rows[0];
-						}else if(res.rows){
-							// 영향받은 행 수를 확인할 수 있도록 배열에 rowCount를 붙여 둔다. (낙관적 잠금 등에 사용)
-							const rowCount = res.rowCount;
-							res = res.rows;
-							// for...in 으로 결과를 도는 코드가 많으므로 열거되지 않는 속성으로 붙인다.
-							Object.defineProperty(res, 'rowCount', { value: rowCount, enumerable: false });
-						}
-					}
-					callback(err, res);
-				}
-				function callback(err, doc){
-					if(f){
-						if(chk){
-							if(isDataAvailable(doc, chk)) f(doc);
-							else{
-								if(onFail) onFail(doc);
-								else if(DEBUG) throw new Error(`The data from ${mode}[${JSON.stringify(q)}] was not available.`);
-								else JLog.warn(`The data from [${JSON.stringify(q)}] was not available. Callback has been canceled.`);
-							}
-						}else f(doc);
-					}
-				}
-				switch(mode){
-					case "findOne":
-						_my.findLimit = 1;
-					case "find":
-						sql = Escape("SELECT %s FROM %I", sqlSelect(_my.second), col);
-						if(q) sql += Escape(" WHERE %s", sqlWhere(q));
-						if(_my.sorts) sql += Escape(" ORDER BY %s", _my.sorts.map((item) => item[0] + ((item[1] == 1) ? ' ASC' : ' DESC')).join(','));
-						if(_my.findLimit) sql += Escape(" LIMIT %V", _my.findLimit);
-						break;
-					case "insert":
-						sql = Escape("INSERT INTO %I (%s) VALUES (%s)", col, sqlIK(q), sqlIV(q));
-						break;
-					case "update":
-						if(_my.second['$inc']){
-							sq = sqlSet(_my.second['$inc'], true);
-						}else{
-							sq = sqlSet(sq);
-						}
-						sql = Escape("UPDATE %I SET %s", col, sq);
-						if(q) sql += Escape(" WHERE %s", sqlWhere(q));
-						break;
-					case "upsert":
-						// 업데이트 대상을 항상 _id(q의 가장 앞 값)로 가리키는 것으로 가정한다.
-						uq = uQuery(sq, q[0][1]);
-						sql = Escape("INSERT INTO %I (%s) VALUES (%s)", col, sqlIK(uq), sqlIV(uq));
-						sql += Escape(" ON CONFLICT (_id) DO UPDATE SET %s", sqlSet(sq));
-						break;
-					case "remove":
-						sql = Escape("DELETE FROM %I", col);
-						if(q) sql += Escape(" WHERE %s", sqlWhere(q));
-						break;
-					case "createColumn":
-						sql = Escape("ALTER TABLE %I ADD COLUMN %K %I", col, q[0], q[1]);
-						break;
-					default:
-						JLog.warn(`Unhandled mode: ${mode}`);
-				}
-				if(!sql) return JLog.warn("SQL is undefined. This call will be ignored.");
-				origin.query(sql, preCB);
-				return sql;
-			};
-			// limit: find 쿼리에 걸린 문서를 필터링하는 지침을 정의한다.
-			this.limit = function(_data){
-				if(global.getType(_data) == "Number"){
-					_my.findLimit = _data;
-				}else{
-					_my.second = query(arguments);
-					_my.second.push([ '_id', true ]);
-				}
-				return this;
-			};
-			this.sort = function(_data){
-				_my.sorts = (global.getType(_data) == "Array") ? query(arguments) : oQuery(_data);
-				return this;
-			};
-			// set: update 쿼리에 걸린 문서를 수정하는 지침을 정의한다.
-			this.set = function(_data){
-				_my.second['$set'] = (global.getType(_data) == "Array") ? query(arguments) : oQuery(_data);
-				return this;
-			};
-			// soi: upsert 쿼리에 걸린 문서에서, insert될 경우의 값을 정한다. (setOnInsert)
-			this.soi = function(_data){
-				_my.second['$setOnInsert'] = (global.getType(_data) == "Array") ? query(arguments) : oQuery(_data);
-				return this;
-			};
-			// inc: update 쿼리에 걸린 문서의 특정 값을 늘인다.
-			this.inc = function(_data){
-				_my.second['$inc'] = (global.getType(_data) == "Array") ? query(arguments) : oQuery(_data);
-				return this;
-			};
-		};
+		if(this.#mode == "findOne") return res.rows[0];
+		// for...in 으로 결과를 도는 코드가 많으므로 열거되지 않는 속성으로 붙인다.
+		return Object.defineProperty(res.rows, 'rowCount', { value: res.rowCount, enumerable: false });
+	}
+	/** Runs the query without waiting for it. A failure is only logged. */
+	send(){
+		background(this.run());
+	}
+}
+async function execute(origin, sql){
+	try{
+		return await origin.query(sql);
+	}catch(err){
+		JLog.error(`Error when querying: ${sql}`);
+		JLog.error(`Context: ${err}`);
+		throw new DatabaseError(err);
+	}
+}
 
-		my.source = col;
-		my.findOne = function(){
-			return new pointer("findOne", query(arguments));
-		};
-		my.find = function(){
-			return new pointer("find", query(arguments));
-		};
-		my.insert = function(){
-			return new pointer("insert", query(arguments));
-		};
-		my.update = function(){
-			return new pointer("update", query(arguments));
-		};
-		my.upsert = function(){
-			return new pointer("upsert", query(arguments));
-		};
-		my.remove = function(){
-			return new pointer("remove", query(arguments));
-		};
-		my.createColumn = function(name, type){
-			return new pointer("createColumn", [ name, type ]);
-		};
-		my.direct = function(q, f){
-			JLog.warn(`Direct query: ${q}`);
-			origin.query(q, f);
-		};
-	};
-	this.Table = this[`${type}Table`];
+/** A table: `table.findOne([ '_id', id ]).limit([ 'money', true ]).run()` */
+export class PostgresTable {
+	#origin;
+	#name;
+	
+	constructor(origin, name){
+		this.#origin = origin;
+		this.#name = name;
+	}
+	#query(mode, where){
+		return new Query(this.#origin, this.#name, mode, where.filter(Boolean));
+	}
+	findOne(...where){ return this.#query("findOne", where); }
+	find(...where){ return this.#query("find", where); }
+	insert(...values){ return this.#query("insert", values); }
+	update(...where){ return this.#query("update", where); }
+	upsert(...where){ return this.#query("upsert", where); }
+	remove(...where){ return this.#query("remove", where); }
+	async createColumn(name, type){
+		await execute(this.#origin, Escape("ALTER TABLE %I ADD COLUMN %K %I", this.#name, name, type));
+	}
+	/** Runs plain SQL and resolves the rows. */
+	async direct(sql){
+		JLog.warn(`Direct query: ${sql}`);
+		return (await execute(this.#origin, sql)).rows;
+	}
+}
+
+/** The score ranking, a sorted set. A Redis failure must not stop a game, so it is logged and treated as "no data". */
+export class RankingTable {
+	#origin;
+	#key;
+	
+	constructor(origin, key){
+		this.#origin = origin;
+		this.#key = key;
+	}
+	async #try(command){
+		try{
+			return await command();
+		}catch(err){
+			JLog.error(`Error from Redis: ${err}`);
+			return null;
+		}
+	}
+	async #range(from, count){
+		const items = await this.#try(() => this.#origin.zRangeWithScores(this.#key, from, from + count - 1, { REV: true }));
+		
+		// Scores have always been sent to the client as strings.
+		return (items || []).map(({ value, score }, i) => ({ id: value, rank: from + i, score: String(score) }));
+	}
+	async putGlobal(id, score){
+		await this.#try(() => this.#origin.zAdd(this.#key, { score, value: id }));
+		return id;
+	}
+	getGlobal(id){
+		return this.#try(() => this.#origin.zRevRank(this.#key, id));
+	}
+	async getPage(page, size){
+		return { page, data: await this.#range(page * size, size) };
+	}
+	async getSurround(id, size = 8){
+		const rank = Number(await this.getGlobal(id)) || 0;
+		
+		return { target: id, data: await this.#range(Math.max(0, rank - Math.round(size / 2 + 1)), size) };
+	}
 }
