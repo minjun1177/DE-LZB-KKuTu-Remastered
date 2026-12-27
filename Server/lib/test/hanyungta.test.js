@@ -1,5 +1,5 @@
 // 한영타(HanYungTa) 특수규칙 테스트
-// 실행: cd Server/lib && node --test test/
+// 실행: cd Server/lib && npm test
 import test from 'node:test';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';

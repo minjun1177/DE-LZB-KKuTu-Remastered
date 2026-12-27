@@ -17,7 +17,7 @@
  */
 
 $lib.Jaqwi.roundReady = function(data){
-	var tv = L['jqTheme'] + ": " + L['theme_' + data.theme];
+	const tv = `${L['jqTheme']}: ${L[`theme_${data.theme}`]}`;
 	
 	clearBoard();
 	$data._roundTime = $data.room.time * 1000;
@@ -43,20 +43,18 @@ $lib.Jaqwi.turnStart = function(data){
 	playBGM('jaqwi');
 };
 $lib.Jaqwi.turnGoing = function(){
-	var $rtb = $stage.game.roundBar;
-	var bRate;
-	var tt;
+	const $rtb = $stage.game.roundBar;
 	
 	if(!$data.room) clearInterval($data._tTime);
 	$data._roundTime -= TICK;
 	
-	tt = $data._spectate ? L['stat_spectate'] : ($data._roundTime*0.001).toFixed(1) + L['SECOND'];
+	const tt = $data._spectate ? L['stat_spectate'] : ($data._roundTime*0.001).toFixed(1) + L['SECOND'];
 	$rtb
-		.width($data._roundTime/$data.room.time*0.1 + "%")
+		.width(`${$data._roundTime/$data.room.time*0.1}%`)
 		.html(tt);
 		
 	if(!$rtb.hasClass("round-extreme")) if($data._roundTime <= $data._fastTime){
-		bRate = $data.bgm.currentTime / $data.bgm.duration;
+		const bRate = $data.bgm.currentTime / $data.bgm.duration;
 		if($data.bgm.paused) stopBGM();
 		else playBGM('jaqwiF');
 		$data.bgm.currentTime = $data.bgm.duration * bRate;
@@ -68,8 +66,8 @@ $lib.Jaqwi.turnHint = function(data){
 	pushHint(data.hint);
 };
 $lib.Jaqwi.turnEnd = function(id, data){
-	var $sc = $("<div>").addClass("deltaScore").html("+" + data.score);
-	var $uc = $("#game-user-" + id);
+	const $sc = $("<div>").addClass("deltaScore").html(`+${data.score}`);
+	const $uc = $(`#game-user-${id}`);
 
 	if(data.giveup){
 		$uc.addClass("game-user-bomb");

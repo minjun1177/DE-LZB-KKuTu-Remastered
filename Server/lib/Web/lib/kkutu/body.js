@@ -16,16 +16,16 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var spamWarning = 0;
-var spamCount = 0;
+let spamWarning = 0;
+let spamCount = 0;
 // var smile = 94, tag = 35;
 
-function zeroPadding(num, len){ var s = num.toString(); return "000000000000000".slice(0, Math.max(0, len - s.length)) + s; }
+function zeroPadding(num, len){ const s = num.toString(); return "000000000000000".slice(0, Math.max(0, len - s.length)) + s; }
 function send(type, data, toMaster){
-	var i, r = { type: type };
-	var subj = toMaster ? ws : (rws || ws);
+	const r = { type };
+	const subj = toMaster ? ws : (rws || ws);
 	
-	for(i in data) r[i] = data[i];
+	for(const i in data) r[i] = data[i];
 	
 	/*if($data._talkValue == r.value){
 		if(++$data._sameTalk >= 3) return fail();
@@ -47,7 +47,7 @@ function loading(text){
 	}else $stage.loading.hide();
 }
 function showDialog($d, noToggle){
-	var size = [ $(window).width(), $(window).height() ];
+	const size = [ $(window).width(), $(window).height() ];
 	
 	if(!noToggle && $d.is(":visible")){
 		$d.hide();
@@ -104,49 +104,25 @@ function checkInput(){
 	$data._kd = v;*/
 }
 function addInterval(cb, v, a1, a2, a3, a4, a5){
-	var R = _setInterval(cb, v, a1, a2, a3, a4, a5);
+	const R = _setInterval(cb, v, a1, a2, a3, a4, a5);
 	
 	$data._timers.push(R);
 	return R;
 }
 function addTimeout(cb, v, a1, a2, a3, a4, a5){
-	var R = _setTimeout(cb, v, a1, a2, a3, a4, a5);
+	const R = _setTimeout(cb, v, a1, a2, a3, a4, a5);
 	
 	$data._timers.push(R);
 	return R;
 }
-function clearTrespasses(){ return; // 일단 비활성화
-	var jt = [];
-	var xStart = $data._xintv || 0;
-	var xEnd = _setTimeout(checkInput, 1);
-	var rem = 0;
-	var i;
-	
-	for(i in $.timers){
-		jt.push($.timers[i].id);
-	}
-	function censor(id){
-		if(jt.indexOf(id) == -1 && $data._timers.indexOf(id) == -1){
-			rem++;
-			clearInterval(id);
-		}
-	}
-	for(i=0; i<53; i++){
-		censor(i);
-	}
-	for(i=xStart; i<xEnd; i++){
-		censor(i);
-	}
-	$data._xintv = xEnd;
-}
 function getSoundDurationMs(key, src){
-	var snd = ($sound && key) ? $sound[key] : null;
-	var dur;
+	const snd = ($sound && key) ? $sound[key] : null;
+	let dur;
 
 	if(snd && isFinite(snd.durationMs) && snd.durationMs > 0) return snd.durationMs;
 	if(src && isFinite(src.durationMs) && src.durationMs > 0) return src.durationMs;
 
-	if(window.hasOwnProperty("AudioBuffer") && snd instanceof AudioBuffer) dur = snd.duration;
+	if(hasOwn(window, "AudioBuffer") && snd instanceof AudioBuffer) dur = snd.duration;
 	else if(src && src.buffer) dur = src.buffer.duration;
 	else if(snd && snd.audio) dur = snd.audio.duration;
 	else if(src && src.audio) dur = src.audio.duration;
@@ -160,12 +136,12 @@ function foldJjoripingOnKSound(key, src){
 	if(!/^K\d+$/.test(key)) return;
 	if(!$data.opts || !$data.opts.jf) return;
 
-	var rule = (RULE && MODE) ? RULE[MODE[$data.room.mode]] : null;
+	const rule = (RULE && MODE) ? RULE[MODE[$data.room.mode]] : null;
 	if(!rule || rule.big) return;
 
-	var durationMs = getSoundDurationMs(key, src) || 220;
+	const durationMs = getSoundDurationMs(key, src) || 220;
 
-	var $jjo = $(".game-head .jjoriping");
+	const $jjo = $(".game-head .jjoriping");
 	if(!$jjo || !$jjo.length) return;
 
 	if($data._jjoripingFoldTimer) clearTimeout($data._jjoripingFoldTimer);
@@ -173,42 +149,42 @@ function foldJjoripingOnKSound(key, src){
 	$jjo.each(function(){
 		if(!this || !this.style) return;
 		if(this.style.setProperty){
-			this.style.setProperty("--jjoriping-fold-duration", durationMs + "ms");
+			this.style.setProperty("--jjoriping-fold-duration", `${durationMs}ms`);
 		}else{
-			this.style.animationDuration = durationMs + "ms";
-			this.style.webkitAnimationDuration = durationMs + "ms";
+			this.style.animationDuration = `${durationMs}ms`;
+			this.style.webkitAnimationDuration = `${durationMs}ms`;
 		}
 	});
 	$jjo.removeClass("jjoriping-fold");
 	if($jjo[0]) void $jjo[0].offsetHeight;
 	$jjo.addClass("jjoriping-fold");
 
-	$data._jjoripingFoldTimer = addTimeout(function(){
+	$data._jjoripingFoldTimer = addTimeout(() => {
 		$jjo.removeClass("jjoriping-fold");
 	}, durationMs + 20);
 }
 function route(func, a0, a1, a2, a3, a4){
 	if(!$data.room) return;
-	var r = RULE[MODE[$data.room.mode]];
+	const r = RULE[MODE[$data.room.mode]];
 	
 	if(!r) return null;
 	$lib[r.rule][func].call(this, a0, a1, a2, a3, a4);
 }
 function connectToRoom(chan, rid){
-	var url = $data.URL.replace(/:(\d+)/, function(v, p1){
+	const url = `${$data.URL.replace(/:(\d+)/, (v, p1) => {
 		// 채널 N의 방 서버는 ROOM_PORTS[서버] + (N - 1) 포트에서 받는다. (Game/cluster.js)
 		// 예전 코드(":" + ROOM_PORT || ...)는 항상 참이라 채널과 관계없이 1번 채널 포트로만 접속해,
 		// 2번 이상 채널에 만들어진 방에 들어갈 수 없었다.
-		var base = Number($data.ROOM_PORT) || (Number(p1) + 416);
+		const base = Number($data.ROOM_PORT) || (Number(p1) + 416);
 		
-		return ":" + (base + Number(chan) - 1);
-	}) + "&" + chan + "&" + rid;
+		return `:${base + Number(chan) - 1}`;
+	})  }&${chan}&${rid}`;
 	
 	if(rws) return;
 	rws = new _WebSocket(url);
 	
-	loading(L['connectToRoom'] + "\n<center><button id='ctr-close'>" + L['ctrCancel'] + "</button></center>");
-	$("#ctr-close").on('click', function(){
+	loading(`${L['connectToRoom']}\n<center><button id='ctr-close'>${L['ctrCancel']}</button></center>`);
+	$("#ctr-close").on('click', () => {
 		loading();
 		if(rws) rws.close();
 	});
@@ -227,12 +203,12 @@ function connectToRoom(chan, rid){
 	};
 }
 function onMessage(data, sourceSocket){
-	var i;
-	var $target;
+	let i;
+	let $target;
 
     switch (data.type) {
-        case 'recaptcha':
-            var $introText = $("#intro-text");
+        case 'recaptcha': {
+            const $introText = $("#intro-text");
             $introText.empty();
             $introText.html('게스트는 캡챠 인증이 필요합니다.' +
                 '<br/>로그인을 하시면 캡챠 인증을 건너뛰실 수 있습니다.' +
@@ -244,6 +220,7 @@ function onMessage(data, sourceSocket){
                 'callback': recaptchaCallback
             });
             break;
+        }
 		case 'welcome':
 			$data.id = data.id;
 			$data.guest = data.guest;
@@ -308,11 +285,11 @@ function onMessage(data, sourceSocket){
 			notice(L['dying'], L['yell']);
 			break;
 		case 'tail':
-			notice(data.a + "|" + data.rid + "@" + data.id + ": " + ((data.msg instanceof String) ? data.msg : JSON.stringify(data.msg)).replace(/</g, "&lt;").replace(/>/g, "&gt;"), "tail");
+			notice(`${data.a}|${data.rid}@${data.id}: ${((data.msg instanceof String) ? data.msg : JSON.stringify(data.msg)).replace(/</g, "&lt;").replace(/>/g, "&gt;")}`, "tail");
 			break;
 		case 'chat':
 			if(data.notice){
-				notice(L['error_' + data.code]);
+				notice(L[`error_${data.code}`]);
 			}else{
 				chat(data.profile || { title: L['robot'] }, data.value, data.from, data.timestamp);
 			}
@@ -364,7 +341,7 @@ function onMessage(data, sourceSocket){
 		case 'friends':
 			$data._friends = {};
 			for(i in data.list){
-				data.list[i].forEach(function(v){
+				data.list[i].forEach((v) => {
 					$data._friends[v] = { server: i };
 				});
 			}
@@ -373,13 +350,13 @@ function onMessage(data, sourceSocket){
 		case 'friend':
 			$data._friends[data.id] = { server: (data.stat == "on") ? data.s : false };
 			if($data._friends[data.id] && $data.friends[data.id])
-				notice(((data.stat == "on") ? ("&lt;<b>" + L['server_' + $data._friends[data.id].server] + "</b>&gt; ") : "")
-				+ L['friend'] + " " + $data.friends[data.id] + L['fstat_' + data.stat]);
+				notice(`${((data.stat == "on") ? (`&lt;<b>${L[`server_${$data._friends[data.id].server}`]  }</b>&gt; `) : "")
+				+ L['friend']  } ${$data.friends[data.id]}${L[`fstat_${data.stat}`]}`);
 			updateCommunity();
 			break;
 		case 'friendAdd':
 			$target = $data.users[data.from].profile;
-			i = ($target.title || $target.name) + "(#" + data.from.substr(0, 5) + ")";
+			i = `${$target.title || $target.name}(#${data.from.substr(0, 5)})`;
 			send('friendAddRes', {
 				from: data.from,
 				res: $data.opts.df ? false : confirm(i + L['attemptFriendAdd'])
@@ -387,8 +364,8 @@ function onMessage(data, sourceSocket){
 			break;
 		case 'friendAddRes':
 			$target = $data.users[data.target].profile;
-			i = ($target.title || $target.name) + "(#" + data.target.substr(0, 5) + ")";
-			notice(i + L['friendAddRes_' + (data.res ? 'ok' : 'no')]);
+			i = `${$target.title || $target.name}(#${data.target.substr(0, 5)})`;
+			notice(i + L[`friendAddRes_${data.res ? 'ok' : 'no'}`]);
 			if(data.res){
 				$data.friends[data.target] = $target.title || $target.name;
 				$data._friends[data.target] = { server: $data.server };
@@ -462,7 +439,7 @@ function onMessage(data, sourceSocket){
 		case 'okg':
 			if($data._playTime > data.time){
 				notice(L['okgExpired']);
-			}else if($data._okg != data.count) notice(L['okgNotice'] + " (" + L['okgCurrent'] + data.count +")");
+			}else if($data._okg != data.count) notice(`${L['okgNotice']} (${L['okgCurrent']}${data.count })`);
 			$data._playTime = data.time;
 			$data._okg = data.count;
 			break;
@@ -479,8 +456,8 @@ function onMessage(data, sourceSocket){
 			notice(L['blocked']);
 			break;
 		case 'test':
-			if($data._test = !$data._test){
-				$data._testt = addInterval(function(){
+			if(($data._test = !$data._test)){
+				$data._testt = addInterval(() => {
 					if($stage.talk.val() != $data._ttv){
 						send('test', { ev: "c", v: $stage.talk.val() }, true);
 						$data._ttv = $stage.talk.val();
@@ -512,10 +489,10 @@ function onMessage(data, sourceSocket){
 					break;
 				}
 			}else if(data.code == 409){
-				i = L['server_' + i];
+				i = L[`server_${i}`];
 			}else if(data.code == 416){
 				// 게임 중
-				if(confirm(L['error_'+data.code])){
+				if(confirm(L[`error_${data.code}`])){
 					stopBGM();
 					$data._spectate = true;
 					$data._gaming = true;
@@ -544,20 +521,20 @@ function onMessage(data, sourceSocket){
 			/* Enhanced User Block System [S] */
 				if(!data.blockedUntil) break;
 				
-				alert("[#444] " + L['error_444'] + i + getBlockedUntilText(data.blockedUntil));
+				alert(`[#444] ${L['error_444']}${i}${getBlockedUntilText(data.blockedUntil)}`);
 				break;
 			}else if(data.code == 446){
 				i = data.reasonBlocked || "";
 				if(!data.ipBlockedUntil) break;
 				
-				alert("[#446] " + L['error_446'] + i + getBlockedUntilText(data.ipBlockedUntil));
+				alert(`[#446] ${L['error_446']}${i}${getBlockedUntilText(data.ipBlockedUntil)}`);
 				break;
 			/* Enhanced User Block System [E] */
 			} else if (data.code === 447) {
 				alert("자동화 봇 방지를 위한 캡챠 인증에 실패했습니다. 메인 화면에서 다시 시도해 주세요.");
 				break;
 			}
-			alert("[#" + data.code + "] " + L['error_'+data.code] + i);
+			alert(`[#${data.code}] ${L[`error_${data.code}`]  }${i}`);
 			break;
 		case 'heartbeat':
 			if (typeof data.rtt === 'number' && isFinite(data.rtt)) {
@@ -581,14 +558,14 @@ function welcome(){
 	playBGM('lobby');
 	$("#Intro").animate({ 'opacity': 1 }, 1000).animate({ 'opacity': 0 }, 1000);
 	$("#intro-text").text(L['welcome']);
-	addTimeout(function(){
+	addTimeout(() => {
 		$("#Intro").hide();
 	}, 2000);
 	
 	if($data.admin) console.log("관리자 모드");
 }
 function getKickText(profile, vote){
-	var vv = L['agree'] + " " + vote.Y + ", " + L['disagree'] + " " + vote.N + L['kickCon'];
+	let vv = `${L['agree']} ${vote.Y}, ${L['disagree']} ${vote.N}${L['kickCon']}`;
 	if(vote.Y >= vote.N){
 		vv += (profile.title || profile.name) + L['kicked'];
 	}else{
@@ -597,7 +574,7 @@ function getKickText(profile, vote){
 	return vv;
 }
 function runCommand(cmd){
-	var i, c, CMD = {
+	const CMD = {
 		'/ㄱ': L['cmd_r'],
 		'/청소': L['cmd_cls'],
 		'/ㄹ': L['cmd_f'],
@@ -649,11 +626,11 @@ function runCommand(cmd){
 			break;
 		case "/id":
 			if(cmd[1]){
-				c = 0;
+				let c = 0;
 				cmd[1] = cmd.slice(1).join(' ');
-				for(i in $data.users){
+				for(const i in $data.users){
 					if(getDisplayName($data.users[i]) == cmd[1]){
-						notice("[" + (++c) + "] " + i);
+						notice(`[${++c}] ${i}`);
 					}
 				}
 				if(!c) notice(L['error_405']);
@@ -662,7 +639,7 @@ function runCommand(cmd){
 			}
 			break;
 		default:
-			for(i in CMD) notice(CMD[i], i);
+			for(const i in CMD) notice(CMD[i], i);
 			break;
 	}
 }
@@ -670,12 +647,12 @@ function sendWhisper(target, text){
 	if(text.length){
 		$data._whisper = target;
 		send('talk', { whisper: target, value: text }, true);
-		chat({ title: "→" + target }, text, true);
+		chat({ title: `→${target}` }, text, true);
 	}
 }
 function toggleWhisperBlock(target){
 	if(($data.locale || 'ko_KR').startsWith('en')){
-		if($data._wblock.hasOwnProperty(target)){
+		if(hasOwn($data._wblock, target)){
 			delete $data._wblock[target];
 			notice(L['wnblocked'] + target);
 		}else{
@@ -683,7 +660,7 @@ function toggleWhisperBlock(target){
 			notice(L['wblocked'] + target);
 		}
 	} else {
-		if($data._wblock.hasOwnProperty(target)){
+		if(hasOwn($data._wblock, target)){
 			delete $data._wblock[target];
 			notice(target + L['wnblocked']);
 		}else{
@@ -694,7 +671,7 @@ function toggleWhisperBlock(target){
 }
 function toggleShutBlock(target){
 	if(($data.locale || 'ko_KR').startsWith('en')){
-		if($data._shut.hasOwnProperty(target)){
+		if(hasOwn($data._shut, target)){
 			delete $data._shut[target];
 			notice(L['userNShut'] + target);
 		}else{
@@ -702,7 +679,7 @@ function toggleShutBlock(target){
 			notice(L['userShut'] + target);
 		}
 	} else {
-		if($data._shut.hasOwnProperty(target)){
+		if(hasOwn($data._shut, target)){
 			delete $data._shut[target];
 			notice(target + L['userNShut']);
 		}else{
@@ -711,19 +688,17 @@ function toggleShutBlock(target){
 		}
 	}
 }
-function tryDict(text, callback){
-	var text = text.replace(/[^\sa-zA-Zㄱ-ㅎ0-9가-힣]/g, "");
-	var lang = text.match(/[ㄱ-ㅎ가-힣]/) ? 'ko' : 'en';
+function tryDict(input, callback){
+	const text = input.replace(/[^\sa-zA-Zㄱ-ㅎ0-9가-힣]/g, "");
+	const lang = text.match(/[ㄱ-ㅎ가-힣]/) ? 'ko' : 'en';
 	
 	if(text.length < 1) return callback({ error: 404 });
-	$.get("/dict/" + text + "?lang=" + lang, callback);
+	$.get(`/dict/${text}?lang=${lang}`, callback);
 }
 function processRoom(data){
-	var i, j, key, o;
-	
 	data.myRoom = ($data.place == data.room.id) || (data.target == $data.id);
 	if(data.myRoom){
-		$target = $data.users[data.target];
+		const $target = $data.users[data.target];
 		if(data.kickVote){
 			notice(getKickText($target.profile, data.kickVote));
 			if($target.id == data.id) alert(L['hasKicked']);
@@ -783,10 +758,10 @@ function processRoom(data){
 				if(data.boards){
 					// 십자말풀이 처리
 					$data.selectedRound = 1;
-					for(i in data.prisoners){
-						key = i.split(',');
-						for(j in data.boards[key[0]]){
-							o = data.boards[key[0]][j];
+					for(const i in data.prisoners){
+						const key = i.split(',');
+						for(const j in data.boards[key[0]]){
+							const o = data.boards[key[0]][j];
 							if(o[0] == key[1] && o[1] == key[2] && o[2] == key[3]){
 								o[4] = data.prisoners[i];
 								break;
@@ -796,7 +771,7 @@ function processRoom(data){
 					$lib.Crossword.roundReady(data, true);
 					$lib.Crossword.turnStart(data, true);
 				}
-				for(i in data.spec){
+				for(const i in data.spec){
 					$data.users[i].game.score = data.spec[i];
 				}
 			}
@@ -815,7 +790,7 @@ function processRoom(data){
 	if(!data.room.practice){
 		if(data.room.players.length){
 			$data.setRoom(data.room.id, data.room);
-			for(i in data.room.readies){
+			for(const i in data.room.readies){
 				if(!$data.users[i]) continue;
 				$data.users[i].game.ready = data.room.readies[i].r;
 				$data.users[i].game.team = data.room.readies[i].t;
@@ -833,8 +808,7 @@ function updateUI(myRoom, refresh){
 	myRoom이 undefined인 경우: 상점/결과 확인
 	myRoom이 true/false인 경우: 그 외
 */
-	var only = getOnly();
-	var i;
+	let only = getOnly();
 	
 	if($data._replay){
 		if(myRoom === undefined || myRoom){
@@ -846,7 +820,7 @@ function updateUI(myRoom, refresh){
 	if($data.practicing) only = "for-gaming";
 	
 	$(".kkutu-menu button").hide();
-	for(i in $stage.box) $stage.box[i].hide();
+	for(const i in $stage.box) $stage.box[i].hide();
 	$stage.box.me.show();
 	$stage.box.chat.show().width(790).height(190);
 	$stage.chat.height(120);
@@ -876,7 +850,7 @@ function updateUI(myRoom, refresh){
 		}else{
 			$stage.menu.ready.removeClass("toggled");
 			$(".team-selector").removeClass("team-unable");
-			$("#team-" + $data.users[$data.id].game.team).addClass("team-chosen");
+			$(`#team-${$data.users[$data.id].game.team}`).addClass("team-chosen");
 			if($data.opts.ar && $data._ar_first){
 				$stage.menu.ready.addClass("toggled");
 				$stage.menu.ready.trigger('click');
@@ -903,29 +877,21 @@ function updateUI(myRoom, refresh){
 	}
 	$data._only = only;
 	setLocation($data.place);
-	$(".kkutu-menu ."+only).show();
+	$(`.kkutu-menu .${only}`).show();
 }
 function animModified(cls){
 	$(cls).addClass("room-head-modified");
-	addTimeout(function(){ $(cls).removeClass("room-head-modified"); }, 3000);
+	addTimeout(() => { $(cls).removeClass("room-head-modified"); }, 3000);
 }
 function checkRoom(modify){
 	if(!$data._players) return;
 	if(!$data.room) return;
 	
-	var OBJ = {} + '';
-	var i, arr = $data._players.split(',');
-	var lb = arr.length, la = $data.room.players.length;
-	var u;
+	const OBJ = String({}); // 로봇은 "[object Object]"로 남는다
+	const arr = $data._players.split(',');
 	
-	for(i in arr){
-		if(arr[i] == OBJ) lb--;
-	}
-	for(i in $data.room.players){
-		if($data.room.players[i].robot) la--;
-	}
 	if(modify){
-		for(i in arr){
+		for(const i in arr){
 			if(arr[i] != OBJ) $data.users[arr[i]].game.ready = false;
 		}
 		notice(L['hasModified']);
@@ -948,7 +914,7 @@ function checkRoom(modify){
 		}
 	}
 	if($data._master != $data.room.master){
-		u = $data.users[$data.room.master];
+		const u = $data.users[$data.room.master];
 		notice(getDisplayName(u) + L['hasMaster']);
 	}
 	$data._players = $data.room.players.toString();
@@ -956,38 +922,38 @@ function checkRoom(modify){
 	$data._gaming = $data.room.gaming;
 }
 function updateMe(){
-	var my = $data.users[$data.id];
-	var i, gw = 0;
-	var lv = getLevel(my.data.score);
-	var prev = EXP[lv-2] || 0;
-	var goal = EXP[lv-1];
+	const my = $data.users[$data.id];
+	let gw = 0;
+	const lv = getLevel(my.data.score);
+	const prev = EXP[lv-2] || 0;
+	const goal = EXP[lv-1];
 	
-	for(i in my.data.record) gw += my.data.record[i][1];
+	for(const i in my.data.record) gw += my.data.record[i][1];
 	renderMoremi(".my-image", my.equip);
 	// $(".my-image").css('background-image', "url('"+my.profile.image+"')");
 	$(".my-stat-level").replaceWith(getLevelImage(my.data.score).addClass("my-stat-level"));
 	$(".my-stat-name").text(getDisplayName(my));
-	var span = goal - prev;
-	var remainExp = Math.max(0, goal - my.data.score);
-	var expPercent = span > 0 && isFinite(span) ? (my.data.score - prev) / span * 100 : 100;
-	var remainText = isFinite(remainExp) ? commify(Math.round(remainExp)) : "MAX";
-	var percentText = isFinite(expPercent) ? Math.max(0, Math.min(100, expPercent)).toFixed(1) + "%" : "100.0%";
-	var pingText = (typeof $data._pingLatency === 'number' && isFinite($data._pingLatency)) ? Math.max(0, Math.round($data._pingLatency)) : "-";
+	const span = goal - prev;
+	const remainExp = Math.max(0, goal - my.data.score);
+	const expPercent = span > 0 && isFinite(span) ? (my.data.score - prev) / span * 100 : 100;
+	const remainText = isFinite(remainExp) ? commify(Math.round(remainExp)) : "MAX";
+	const percentText = isFinite(expPercent) ? `${Math.max(0, Math.min(100, expPercent)).toFixed(1)}%` : "100.0%";
+	let pingText = (typeof $data._pingLatency === 'number' && isFinite($data._pingLatency)) ? Math.max(0, Math.round($data._pingLatency)) : "-";
 	if(pingText == "-") pingText = L['latencywait'];
-	$(".my-stat-record").html(L['globalWin'] + " " + gw + L['W']);
+	$(".my-stat-record").html(`${L['globalWin']} ${gw}${L['W']}`);
 	$(".my-stat-ping").html(commify(my.money) + L['ping']);
-	$(".my-okg .graph-bar").width(($data._playTime % 600000) / 6000 + "%");
+	$(".my-okg .graph-bar").width(`${($data._playTime % 600000) / 6000}%`);
 	$(".my-okg-text").html(prettyTime($data._playTime));
-	$(".my-level").html(L['LEVEL'] + " " + lv);
+	$(".my-level").html(`${L['LEVEL']} ${lv}`);
 	$(".my-gauge .graph-bar").width((my.data.score-prev)/(goal-prev)*190);
-	$(".my-gauge-text").html(commify(my.data.score) + " / " + commify(goal));
-	$("#Middle > div.ChatBox.Product > h5").html(L['Chat'].replace(/FA\{([^}]+)\}/g, "<i class='fa fa-$1'></i>") + " | " + L['latency'] + " : " + pingText + "ms");
-	$("#my-gauge-expl").html(L['latency'] + " : " + pingText + "ms <br>" + L['LEVEL'] + " : " + lv + "<br>" + L['LEVEL_NEXT'] + " : " + remainText + "<br>" + L['CURRENT_EXP'] + " : " + percentText);
+	$(".my-gauge-text").html(`${commify(my.data.score)} / ${commify(goal)}`);
+	$("#Middle > div.ChatBox.Product > h5").html(`${L['Chat'].replace(/FA\{([^}]+)\}/g, "<i class='fa fa-$1'></i>")  } | ${L['latency']} : ${pingText}ms`);
+	$("#my-gauge-expl").html(`${L['latency']} : ${pingText}ms <br>${L['LEVEL']} : ${lv}<br>${L['LEVEL_NEXT']} : ${remainText}<br>${L['CURRENT_EXP']} : ${percentText}`);
 }
 function prettyTime(time){
-	var min = Math.floor(time / 60000) % 60, sec = Math.floor(time * 0.001) % 60;
-	var hour = Math.floor(time / 3600000);
-	var txt = [];
+	const min = Math.floor(time / 60000) % 60, sec = Math.floor(time * 0.001) % 60;
+	const hour = Math.floor(time / 3600000);
+	const txt = [];
 	
 	if(hour) txt.push(hour + L['HOURS']);
 	if(min) txt.push(min + L['MINUTE']);
@@ -995,35 +961,34 @@ function prettyTime(time){
 	return txt.join(' ');
 }
 function updateUserList(refresh){
-	var $bar;
-	var i, o, len = 0;
-	var arr;
+	let len = 0;
+	let arr;
 	
 	// refresh = true;
 	// if(!$stage.box.userList.is(':visible')) return;
 	if($data.opts.su){
 		arr = [];
-		for(i in $data.users){
+		for(const i in $data.users){
 			len++;
 			arr.push($data.users[i]);
 		}
-		arr.sort(function(a, b){ return b.data.score - a.data.score; });
+		arr.sort((a, b) => b.data.score - a.data.score);
 		refresh = true;
 	}else{
 		arr = $data.users;
 		
-		for(i in $data.users) len++;
+		len = Object.keys($data.users).length;
 	}
-	$stage.lobby.userListTitle.html("<i class='fa fa-users'></i>"
-		+ "&lt;<b>" + L['server_' + $data.server] + "</b>&gt; "
-		+ L['UserList'].replace("FA{users}", "")
-		+ " [" + len + L['MN'] + "]");
+	$stage.lobby.userListTitle.html(`<i class='fa fa-users'></i>`
+		+ `&lt;<b>${L[`server_${$data.server}`]  }</b>&gt; ${
+		 L['UserList'].replace("FA{users}", "")
+		 } [${len}${L['MN']}]`);
 	
 	if(refresh){
 		$stage.lobby.userList.empty();
 		$stage.dialog.inviteList.empty();
-		for(i in arr){
-			o = arr[i];
+		for(const i in arr){
+			const o = arr[i];
 			if(o.robot) continue;
 			
 			$stage.lobby.userList.append(userListBar(o));
@@ -1032,24 +997,24 @@ function updateUserList(refresh){
 	}
 }
 function userListBar(o, forInvite){
-	var $R;
+	let $R;
 	
 	if(forInvite){
-		$R = $("<div>").attr('id', "invite-item-"+o.id).addClass("invite-item users-item")
-		.append($("<div>").addClass("jt-image users-image").css('background-image', "url('"+o.profile.image+"')"))
+		$R = $("<div>").attr('id', `invite-item-${o.id}`).addClass("invite-item users-item")
+		.append($("<div>").addClass("jt-image users-image").css('background-image', `url('${o.profile.image}')`))
 		.append(getLevelImage(o.data.score).addClass("users-level"))
 		// .append($("<div>").addClass("jt-image users-from").css('background-image', "url('/img/kkutu/"+o.profile.type+".png')"))
 		.append($("<div>").addClass("users-name").text(getDisplayName(o)))
-		.on('click', function(e){
+		.on('click', (e) => {
 			requestInvite($(e.currentTarget).attr('id').slice(12));
 		});
 	}else{
-		$R = $("<div>").attr('id', "users-item-"+o.id).addClass("users-item")
-		.append($("<div>").addClass("jt-image users-image").css('background-image', "url('"+o.profile.image+"')"))
+		$R = $("<div>").attr('id', `users-item-${o.id}`).addClass("users-item")
+		.append($("<div>").addClass("jt-image users-image").css('background-image', `url('${o.profile.image}')`))
 		.append(getLevelImage(o.data.score).addClass("users-level"))
 		// .append($("<div>").addClass("jt-image users-from").css('background-image', "url('/img/kkutu/"+o.profile.type+".png')"))
 		.append($("<div>").addClass("users-name ellipse").text(getDisplayName(o)))
-		.on('click', function(e){
+		.on('click', (e) => {
 			requestProfile($(e.currentTarget).attr('id').slice(11));
 		});
 	}
@@ -1058,24 +1023,23 @@ function userListBar(o, forInvite){
 	return $R;
 }
 function addonNickname($R, o){
-	if(o.equip['NIK']) $R.addClass("x-" + o.equip['NIK']);
+	if(o.equip['NIK']) $R.addClass(`x-${o.equip['NIK']}`);
 	if(o.equip['BDG'] == "b1_gm") $R.addClass("x-gm");
 }
 function updateRoomList(refresh){
-	var i;
-	var len = 0;
+	let len = 0;
 	
 	if(!refresh){
 		$(".rooms-create").remove();
-		for(i in $data.rooms) len++;
+		len = Object.keys($data.rooms).length;
 	}else{
 		$stage.lobby.roomList.empty();
-		for(i in $data.rooms){
+		for(const i in $data.rooms){
 			$stage.lobby.roomList.append(roomListBar($data.rooms[i]));
 			len++;
 		}
 	}
-	$stage.lobby.roomListTitle.html(L['RoomList'].replace("FA{bars}", "<i class='fa fa-bars'></i>") + " [" + len + L['GAE'] + "]");
+	$stage.lobby.roomListTitle.html(`${L['RoomList'].replace("FA{bars}", "<i class='fa fa-bars'></i>")  } [${len}${L['GAE']}]`);
 	
 	if(len){
 		$(".rooms-gaming").css('display', $data.opts.ow ? "none" : "");
@@ -1088,22 +1052,22 @@ function updateRoomList(refresh){
 	}
 }
 function roomListBar(o){
-	var $R, $ch;
-	var opts = getOptions(o.mode, o.opts);
+	let $ch;
+	const opts = getOptions(o.mode, o.opts);
 	
-	$R = $("<div>").attr('id', "room-"+o.id).addClass("rooms-item")
-	.append($ch = $("<div>").addClass("rooms-channel channel-" + o.channel).on('click', function(e){ requestRoomInfo(o.id); }))
+	const $R = $("<div>").attr('id', `room-${o.id}`).addClass("rooms-item")
+	.append($ch = $("<div>").addClass(`rooms-channel channel-${o.channel}`).on('click', (e) => { requestRoomInfo(o.id); }))
 	.append($("<div>").addClass("rooms-number").html(o.id))
 	.append($("<div>").addClass("rooms-title ellipse").text(badWords(o.title)))
-	.append($("<div>").addClass("rooms-limit").html(o.players.length + " / " + o.limit))
+	.append($("<div>").addClass("rooms-limit").html(`${o.players.length} / ${o.limit}`))
 	.append($("<div>").width(270)
 		// 특수 규칙이 많으면 한 줄로 줄이고 전체 목록은 마우스를 올렸을 때 보여준다.
 		.append($("<div>").addClass("rooms-mode ellipse").attr('title', opts.join(" / ")).html(opts.join(" / ").toString()))
-		.append($("<div>").addClass("rooms-round").html(L['rounds'] + " " + o.round))
+		.append($("<div>").addClass("rooms-round").html(`${L['rounds']} ${o.round}`))
 		.append($("<div>").addClass("rooms-time").html(o.time + L['SECOND']))
 	)
 	.append($("<div>").addClass("rooms-lock").html(o.password ? "<i class='fa fa-lock'></i>" : "<i class='fa fa-unlock'></i>"))
-	.on('click', function(e){
+	.on('click', (e) => {
 		if(e.target == $ch.get(0)) return;
 		tryJoin($(e.currentTarget).attr('id').slice(5));
 	});
@@ -1113,25 +1077,25 @@ function roomListBar(o){
 	return $R;
 }
 function normalGameUserBar(o){
-	var $m, $n, $bar;
-	var $R = $("<div>").attr('id', "game-user-"+o.id).addClass("game-user")
+	let $m, $n, $bar;
+	const $R = $("<div>").attr('id', `game-user-${o.id}`).addClass("game-user")
 		.append($m = $("<div>").addClass("moremi game-user-image"))
 		.append($("<div>").addClass("game-user-title")
 			.append(getLevelImage(o.data.score).addClass("game-user-level"))
 			.append($bar = $("<div>").addClass("game-user-name ellipse").text(getDisplayName(o)))
-			.append($("<div>").addClass("expl").html(L['LEVEL'] + " " + getLevel(o.data.score)))
+			.append($("<div>").addClass("expl").html(`${L['LEVEL']} ${getLevel(o.data.score)}`))
 		)
 		.append($n = $("<div>").addClass("game-user-score"));
 	renderMoremi($m, o.equip);
 	global.expl($R);
 	addonNickname($bar, o);
-	if(o.game.team) $n.addClass("team-" + o.game.team);
+	if(o.game.team) $n.addClass(`team-${o.game.team}`);
 	
 	return $R;
 }
 function miniGameUserBar(o){
-	var $n, $bar;
-	var $R = $("<div>").attr('id', "game-user-"+o.id).addClass("game-user")
+	let $n, $bar;
+	const $R = $("<div>").attr('id', `game-user-${o.id}`).addClass("game-user")
 		.append($("<div>").addClass("game-user-title")
 			.append(getLevelImage(o.data.score).addClass("game-user-level"))
 			.append($bar = $("<div>").addClass("game-user-name ellipse").text(getDisplayName(o)))
@@ -1139,32 +1103,32 @@ function miniGameUserBar(o){
 		.append($n = $("<div>").addClass("game-user-score"));
 	if(o.id == $data.id) $bar.addClass("game-user-my-name");
 	addonNickname($bar, o);
-	if(o.game.team) $n.addClass("team-" + o.game.team);
+	if(o.game.team) $n.addClass(`team-${o.game.team}`);
 	
 	return $R;
 }
 function getAIProfile(level){
 	return {
-		title: L['aiLevel' + level] + ' ' + L['robot'],
+		title: `${L[`aiLevel${level}`]  } ${L['robot']}`,
 		image: "/img/kkutu/robot.png"
 	};
 }
 function updateRoom(gaming){
-	var i, o, $r;
-	var $y, $z;
-	var $m;
-	var $bar;
-	var rule = RULE[MODE[$data.room.mode]];
-	var renderer = (mobile || rule.big) ? miniGameUserBar : normalGameUserBar;
-	var spec;
-	var arAcc = false, allReady = true;
+	let o;
+	let $y, $z;
+	let $m;
+	let $bar;
+	const rule = RULE[MODE[$data.room.mode]];
+	const renderer = (mobile || rule.big) ? miniGameUserBar : normalGameUserBar;
+	let arAcc = false;
+	let allReady = true;
 	
 	setRoomHead($(".RoomBox .product-title"), $data.room);
 	setRoomHead($(".GameBox .product-title"), $data.room);
 	if(gaming){
-		$r = $(".GameBox .game-body").empty();
+		const $r = $(".GameBox .game-body").empty();
 		// updateScore(true);
-		for(i in $data.room.game.seq){
+		for(const i in $data.room.game.seq){
 			if($data._replay){
 				o = $rec.users[$data.room.game.seq[i]] || $data.room.game.seq[i];
 			}else{
@@ -1180,30 +1144,29 @@ function updateRoom(gaming){
 		clearTimeout($data._jamsu);
 		delete $data._jamsu;
 	}else{
-		$r = $(".room-users").empty();
-		spec = $data.users[$data.id].game.form == "S";
+		const $r = $(".room-users").empty();
 		// 참가자
-		for(i in $data.room.players){
+		for(const i in $data.room.players){
 			o = $data.users[$data.room.players[i]] || $data.room.players[i];
 			if(!o.game) continue;
 			
-			var prac = o.game.practice ? ('/' + L['stat_practice']) : '';
-			var spec = (o.game.form == "S") ? ('/' + L['stat_spectate']) : false;
+			const prac = o.game.practice ? (`/${L['stat_practice']}`) : '';
+			const spec = (o.game.form == "S") ? (`/${L['stat_spectate']}`) : false;
 			
 			if(o.robot){
 				o.profile = getAIProfile(o.level);
 				$data.robots[o.id] = o;
 			}
-			$r.append($("<div>").attr('id', "room-user-"+o.id).addClass("room-user")
+			$r.append($("<div>").attr('id', `room-user-${o.id}`).addClass("room-user")
 				.append($m = $("<div>").addClass("moremi room-user-image"))
 				.append($("<div>").addClass("room-user-stat")
 					.append($y = $("<div>").addClass("room-user-ready"))
-					.append($z = $("<div>").addClass("room-user-team team-" + o.game.team).html($("#team-" + o.game.team).html()))
+					.append($z = $("<div>").addClass(`room-user-team team-${o.game.team}`).html($(`#team-${o.game.team}`).html()))
 				)
 				.append($("<div>").addClass("room-user-title")
 					.append(getLevelImage(o.data.score).addClass("room-user-level"))
 					.append($bar = $("<div>").addClass("room-user-name").text(getDisplayName(o)))
-				).on('click', function(e){
+				).on('click', (e) => {
 					requestProfile($(e.currentTarget).attr('id').slice(10));
 				})
 			);
@@ -1238,21 +1201,21 @@ function updateRoom(gaming){
 }
 function onMasterSubJamsu(){
 	notice(L['subJamsu']);
-	$data._jamsu = addTimeout(function(){
+	$data._jamsu = addTimeout(() => {
 		send('leave');
 		alert(L['masterJamsu']);
 	}, 30000);
 }
 function updateScore(id, score){
-	var i, o, t;
+	let  o;
 	
-	if(o = $data["_s"+id]){
+	if((o = $data[`_s${id}`])){
 		clearTimeout(o.timer);
-		o.$obj = $("#game-user-"+id+" .game-user-score");
+		o.$obj = $(`#game-user-${id} .game-user-score`);
 		o.goal = score;
 	}else{
-		o = $data["_s"+id] = {
-			$obj: $("#game-user-"+id+" .game-user-score"),
+		o = $data[`_s${id}`] = {
+			$obj: $(`#game-user-${id} .game-user-score`),
 			goal: score,
 			now: 0
 		};
@@ -1300,10 +1263,10 @@ function updateScore(id, score){
 		}
 		return $("#game-user-" + id);
 	}*/
-	return $("#game-user-" + id);
+	return $(`#game-user-${id}`);
 }
 function animateScore(o){
-	var v = (o.goal - o.now) * Math.min(1, TICK * 0.01);
+	let v = (o.goal - o.now) * Math.min(1, TICK * 0.01);
 	
 	if(v < 0.1) v = o.goal - o.now;
 	else o.timer = addTimeout(animateScore, TICK, o);
@@ -1312,16 +1275,16 @@ function animateScore(o){
 	drawScore(o.$obj, Math.round(o.now));
 }
 function drawScore($obj, score){
-	var i, sc = (score > 99999) ? (zeroPadding(Math.round(score * 0.001), 4) + 'k') : zeroPadding(score, 5);
+	const sc = (score > 99999) ? (`${zeroPadding(Math.round(score * 0.001), 4)}k`) : zeroPadding(score, 5);
 	
 	$obj.empty();
-	for(i=0; i<sc.length; i++){
+	for(let i=0; i<sc.length; i++){
 		$obj.append($("<div>").addClass("game-user-score-char").html(sc[i]));
 	}
 }
 function drawMyDress(avGroup){
-	var $view = $("#dress-view");
-	var my = $data.users[$data.id];
+	const $view = $("#dress-view");
+	const my = $data.users[$data.id];
 	
 	renderMoremi($view, my.equip);
 	$(".dress-type.selected").removeClass("selected");
@@ -1331,80 +1294,75 @@ function drawMyDress(avGroup){
 	drawMyGoods(avGroup || true);
 }
 function getMyEnhanceMap(){
-	var me = $data.users[$data.id] || {};
-	var fromData = ((me.data || {}).enhance) || {};
-	var fromCache = $data._enhance || {};
-	var merged = $.extend({}, fromData, fromCache);
+	const me = $data.users[$data.id] || {};
+	const fromData = ((me.data || {}).enhance) || {};
+	const fromCache = $data._enhance || {};
+	const merged = $.extend({}, fromData, fromCache);
 	$data._enhance = merged;
 	if(me.data) me.data.enhance = merged;
 	return merged;
 }
 function renderGoods($target, preId, filter, equip, onClick){
-	var $item;
-	var list = [];
-	var obj, q, g, equipped;
-	var enhanceMap = getMyEnhanceMap();
-	var key, options, exOpt, viewObj;
-	var isAll = filter === true;
-	var i, j;
+	let $item;
+	const list = [];
+	const enhanceMap = getMyEnhanceMap();
+	const isAll = filter === true;
 	
 	$target.empty();
 	if(!equip) equip = {};
-	for(i in equip){
-		if(!$data.box.hasOwnProperty(equip[i])) $data.box[equip[i]] = { value: 0 };
+	for(const i in equip){
+		if(!hasOwn($data.box, equip[i])) $data.box[equip[i]] = { value: 0 };
 	}
-	for(i in $data.box) list.push({ key: i, obj: iGoods(i), value: $data.box[i] });
-	list.sort(function(a, b){
-		return (a.obj.name < b.obj.name) ? -1 : 1;
-	});
-	for(i in list){
-		obj = list[i].obj;
-		q = list[i].value;
-		key = list[i].key;
-		g = obj.group;
+	for(const i in $data.box) list.push({ key: i, obj: iGoods(i), value: $data.box[i] });
+	list.sort((a, b) => (a.obj.name < b.obj.name) ? -1 : 1);
+	for(const i in list){
+		const obj = list[i].obj;
+		let q = list[i].value;
+		const key = list[i].key;
+		let g = obj.group;
 		if(g.substr(0, 3) == "BDG") g = "BDG";
-		equipped = (g == "Mhand") ? (equip['Mlhand'] == key || equip['Mrhand'] == key) : (equip[g] == key);
-		options = obj.options || {};
-		exOpt = (enhanceMap[key]) || {};
+		const equipped = (g == "Mhand") ? (equip['Mlhand'] == key || equip['Mrhand'] == key) : (equip[g] == key);
+		const options = obj.options || {};
+		const exOpt = (enhanceMap[key]) || {};
 		
 		if(typeof q == "number") q = {
 			value: q
 		};
-		if(!q.hasOwnProperty("value") && !equipped) continue;
+		if(!hasOwn(q, "value") && !equipped) continue;
 		if(!isAll) if(filter.indexOf(obj.group) == -1) continue;
-		viewObj = $.extend({}, obj, { options: $.extend({}, options) });
-		for(j in exOpt){
-			if(!viewObj.options.hasOwnProperty(j)) continue;
+		const viewObj = $.extend({}, obj, { options: $.extend({}, options) });
+		for(const j in exOpt){
+			if(!hasOwn(viewObj.options, j)) continue;
 			viewObj.options[j] = Number(viewObj.options[j] || 0) + Number(exOpt[j] || 0);
 		}
 		$target.append($item = $("<div>").addClass("dress-item")
-			.append(getImage(obj.image).addClass("dress-item-image").html("x" + q.value))
+			.append(getImage(obj.image).addClass("dress-item-image").html(`x${q.value}`))
 			.append(explainGoods(viewObj, equipped, q.expire))
 		);
-		$item.attr('id', preId + "-" + obj._id).on('click', onClick);
+		$item.attr('id', `${preId}-${obj._id}`).on('click', onClick);
 		if(equipped) $item.addClass("dress-equipped");
 	}
 	global.expl($target);
 }
 function drawMyGoods(avGroup){
-	var equip = $data.users[$data.id].equip || {};
-	var filter;
-	var isAll = avGroup === true;
+	const equip = $data.users[$data.id].equip || {};
+	let filter;
+	const isAll = avGroup === true;
 	
 	$data._avGroup = avGroup;
 	if(isAll) filter = true;
 	else filter = (avGroup || "").split(',');
 	
-	renderGoods($("#dress-goods"), 'dress', filter, equip, function(e){
-		var $target = $(e.currentTarget);
-		var id = $target.attr('id').slice(6);
-		var item = iGoods(id);
-		var isLeft;
+	renderGoods($("#dress-goods"), 'dress', filter, equip, (e) => {
+		const $target = $(e.currentTarget);
+		const id = $target.attr('id').slice(6);
+		const item = iGoods(id);
+		let isLeft;
 		
 		if(e.ctrlKey){
 			if($target.hasClass("dress-equipped")) return fail(426);
 			if(!confirm(L['surePayback'] + commify(Math.round((item.cost || 0) * 0.2)) + L['ping'])) return;
-			$.post("/payback/" + id, function(res){
+			$.post(`/payback/${id}`, (res) => {
 				if(res.error) return fail(res.error);
 				alert(L['painback']);
 				$data.box = res.box;
@@ -1420,10 +1378,10 @@ function drawMyGoods(avGroup){
 			requestEquip(id, isLeft);
 		}else if(item.group == "CNS"){
 			if(!confirm(L['sureConsume'])) return;
-			$.post("/consume/" + id, function(res){
-				if(res.exp) notice(L['obtainExp'] + ": " + commify(res.exp));
-				if(res.money) notice(L['obtainMoney'] + ": " + commify(res.money));
-				res.gain.forEach(function(item){ queueObtain(item); });
+			$.post(`/consume/${id}`, (res) => {
+				if(res.exp) notice(`${L['obtainExp']}: ${commify(res.exp)}`);
+				if(res.money) notice(`${L['obtainMoney']}: ${commify(res.money)}`);
+				res.gain.forEach((item) => { queueObtain(item); });
 				$data.box = res.box;
 				$data.users[$data.id].data = res.data;
 				send('refresh');
@@ -1435,59 +1393,53 @@ function drawMyGoods(avGroup){
 	});
 }
 function drawEnhanceGoods(){
-	var equip = $data.users[$data.id].equip || {};
-	var $target = $("#enhance-goods");
-	var $item;
-	var list = [];
-	var obj, q, g, equipped;
-	var enhanceMap = getMyEnhanceMap();
-	var i, j;
-	var hasOption;
+	const equip = $data.users[$data.id].equip || {};
+	const $target = $("#enhance-goods");
+	let $item;
+	const list = [];
+	const enhanceMap = getMyEnhanceMap();
 	
 	$data._enhTarget = null;
 	$("#enhance-selected").html("-");
 	$target.empty();
-	for(i in equip){
-		if(!$data.box.hasOwnProperty(equip[i])) $data.box[equip[i]] = { value: 0 };
+	for(const i in equip){
+		if(!hasOwn($data.box, equip[i])) $data.box[equip[i]] = { value: 0 };
 	}
-	for(i in $data.box) list.push({ key: i, obj: iGoods(i), value: $data.box[i] });
-	list.sort(function(a, b){
-		return (a.obj.name < b.obj.name) ? -1 : 1;
-	});
-	for(i in list){
-		obj = list[i].obj;
-		q = list[i].value;
-		var key = list[i].key;
-		g = obj.group;
-		var options = obj.options || {};
-		var exOpt = (enhanceMap[key]) || {};
-		var viewObj;
+	for(const i in $data.box) list.push({ key: i, obj: iGoods(i), value: $data.box[i] });
+	list.sort((a, b) => (a.obj.name < b.obj.name) ? -1 : 1);
+	for(const i in list){
+		const obj = list[i].obj;
+		let q = list[i].value;
+		const key = list[i].key;
+		let g = obj.group;
+		const options = obj.options || {};
+		const exOpt = (enhanceMap[key]) || {};
 		if(g.substr(0, 3) == "BDG") g = "BDG";
-		equipped = (g == "Mhand")
+		const equipped = (g == "Mhand")
 			? (equip['Mlhand'] == key || equip['Mrhand'] == key)
 			: (equip[g] == key);
 		
 		if(equipped) continue;
 		if(typeof q == "number") q = { value: q };
-		if(!q.hasOwnProperty("value")) continue;
-		hasOption = false;
-		for(j in options){
+		if(!hasOwn(q, "value")) continue;
+		let hasOption = false;
+		for(const j in options){
 			if(j == 'gif') continue;
 			hasOption = true;
 			break;
 		}
 		if(!hasOption) continue;
-		viewObj = $.extend({}, obj, { options: $.extend({}, options) });
-		for(j in exOpt){
-			if(!viewObj.options.hasOwnProperty(j)) continue;
+		const viewObj = $.extend({}, obj, { options: $.extend({}, options) });
+		for(const j in exOpt){
+			if(!hasOwn(viewObj.options, j)) continue;
 			viewObj.options[j] = Number(viewObj.options[j] || 0) + Number(exOpt[j] || 0);
 		}
 		$target.append($item = $("<div>").addClass("dress-item")
-			.append(getImage(obj.image).addClass("dress-item-image").html("x" + q.value))
+			.append(getImage(obj.image).addClass("dress-item-image").html(`x${q.value}`))
 			.append(explainGoods(viewObj, false, q.expire))
 		);
-		$item.attr('id', "enhance-" + obj._id).on('click', function(e){
-			var $o = $(e.currentTarget);
+		$item.attr('id', `enhance-${obj._id}`).on('click', (e) => {
+			const $o = $(e.currentTarget);
 			
 			$("#enhance-goods .dress-item").css('outline', "");
 			$o.css('outline', "2px solid #FFB861");
@@ -1501,14 +1453,14 @@ function drawEnhanceGoods(){
 	global.expl($target);
 }
 function requestEquip(id, isLeft){
-	var my = $data.users[$data.id];
-	var part = $data.shop[id].group;
+	const my = $data.users[$data.id];
+	let part = $data.shop[id].group;
 	if(part == "Mhand") part = isLeft ? "Mlhand" : "Mrhand";
 	if(part.substr(0, 3) == "BDG") part = "BDG";
-	var already = my.equip[part] == id;
+	const already = my.equip[part] == id;
 	
-	if(confirm(L[already ? 'sureUnequip' : 'sureEquip'] + ": " + L[id][0])){
-		$.post("/equip/" + id, { isLeft: isLeft }, function(res){
+	if(confirm(`${L[already ? 'sureUnequip' : 'sureEquip']}: ${L[id][0]}`)){
+		$.post(`/equip/${id}`, { isLeft }, (res) => {
 			if(res.error) return fail(res.error);
 			$data.box = res.box;
 			my.equip = res.equip;
@@ -1520,11 +1472,11 @@ function requestEquip(id, isLeft){
 	}
 }
 function drawCharFactory(){
-	var $tray = $("#cf-tray");
-	var $dict = $("#cf-dict");
-	var $rew = $("#cf-reward");
-	var $goods = $("#cf-goods");
-	var $cost = $("#cf-cost");
+	const $tray = $("#cf-tray");
+	const $dict = $("#cf-dict");
+	const $rew = $("#cf-reward");
+	const $goods = $("#cf-goods");
+	const $cost = $("#cf-cost");
 	
 	$data._tray = [];
 	$dict.empty();
@@ -1532,14 +1484,14 @@ function drawCharFactory(){
 	$cost.html("");
 	$stage.dialog.cfCompose.removeClass("cf-composable");
 	
-	renderGoods($goods, 'cf', [ 'PIX', 'PIY', 'PIZ' ], null, function(e){
-		var $target = $(e.currentTarget);
-		var id = $target.attr('id').slice(3);
-		var bd = $data.box[id];
-		var i, c = 0;
+	renderGoods($goods, 'cf', [ 'PIX', 'PIY', 'PIZ' ], null, (e) => {
+		const $target = $(e.currentTarget);
+		const id = $target.attr('id').slice(3);
+		const bd = $data.box[id];
+		let c = 0;
 		
 		if($data._tray.length >= 6) return fail(435);
-		for(i in $data._tray) if($data._tray[i] == id) c++;
+		for(const i in $data._tray) if($data._tray[i] == id) c++;
 		if(bd - c > 0){
 			$data._tray.push(id);
 			drawCFTray();
@@ -1551,35 +1503,35 @@ function drawCharFactory(){
 		$tray.html($("<h4>").css('padding-top', "8px").width("100%").html(L['cfTray']));
 	}
 	function drawCFTray(){
-		var LEVEL = { 'WPC': 1, 'WPB': 2, 'WPA': 3 };
-		var gd, word = "";
-		var level = 0;
+		const LEVEL = { 'WPC': 1, 'WPB': 2, 'WPA': 3 };
+		let word = "";
+		let level = 0;
 		
 		$tray.empty();
 		$(".cf-tray-selected").removeClass("cf-tray-selected");
-		$data._tray.forEach(function(item){
-			gd = iGoods(item);
+		$data._tray.forEach((item) => {
+			const gd = iGoods(item);
 			word += item.slice(4);
 			level += LEVEL[item.slice(1, 4)];
 			$tray.append($("<div>").addClass("jt-image")
-				.css('background-image', "url(" + gd.image + ")")
-				.attr('id', "cf-tray-" + item)
+				.css('background-image', `url(${gd.image})`)
+				.attr('id', `cf-tray-${item}`)
 				.on('click', onTrayClick)
 			);
-			$("#cf-\\" + item).addClass("cf-tray-selected");
+			$(`#cf-\\${item}`).addClass("cf-tray-selected");
 		});
 		$dict.html(L['searching']);
 		$rew.empty();
 		$stage.dialog.cfCompose.removeClass("cf-composable");
 		$cost.html("");
-		tryDict(word, function(res){
-			var blend = false;
+		tryDict(word, (res) => {
+			let blend = false;
 			
 			if(res.error){
 				if(word.length == 3){
 					blend = true;
 					$dict.html(L['cfBlend']);
-				}else return $dict.html(L['wpFail_' + res.error]);
+				}else return $dict.html(L[`wpFail_${res.error}`]);
 			}
 			viewReward(word, level, blend);
 			$stage.dialog.cfCompose.addClass("cf-composable");
@@ -1588,31 +1540,31 @@ function drawCharFactory(){
 		if(word == "") trayEmpty();
 	}
 	function viewReward(text, level, blend){
-		$.get("/cf/" + text + "?l=" + level + "&b=" + (blend ? "1" : ""), function(res){
+		$.get(`/cf/${text}?l=${level}&b=${blend ? "1" : ""}`, (res) => {
 			if(res.error) return fail(res.error);
 			
 			$rew.empty();
-			res.data.forEach(function(item){
-				var bd = iGoods(item.key);
-				var rt = (item.rate >= 1) ? L['cfRewAlways'] : ((item.rate * 100).toFixed(1) + '%');
+			res.data.forEach((item) => {
+				const bd = iGoods(item.key);
+				const rt = (item.rate >= 1) ? L['cfRewAlways'] : (`${(item.rate * 100).toFixed(1)}%`);
 				
 				$rew.append($("<div>").addClass("cf-rew-item")
 					.append($("<div>").addClass("jt-image cf-rew-image")
-						.css('background-image', "url(" + bd.image + ")")
+						.css('background-image', `url(${bd.image})`)
 					)
 					.append($("<div>").width(100)
 						.append($("<div>").width(100).html(bd.name))
-						.append($("<div>").addClass("cf-rew-value").html("x" + item.value))
+						.append($("<div>").addClass("cf-rew-value").html(`x${item.value}`))
 					)
 					.append($("<div>").addClass("cf-rew-rate").html(rt))
 				);
 			});
-			$cost.html(L['cfCost'] + ": " + res.cost + L['ping']);
+			$cost.html(`${L['cfCost']}: ${res.cost}${L['ping']}`);
 		});
 	}
 	function onTrayClick(e){
-		var id = $(e.currentTarget).attr('id').slice(8);
-		var bi = $data._tray.indexOf(id);
+		const id = $(e.currentTarget).attr('id').slice(8);
+		const bi = $data._tray.indexOf(id);
 		
 		if(bi == -1) return;
 		$data._tray.splice(bi, 1);
@@ -1621,19 +1573,19 @@ function drawCharFactory(){
 	trayEmpty();
 }
 function drawLeaderboard(data){
-	var $board = $stage.dialog.lbTable.empty();
-	var fr = data.data[0] ? data.data[0].rank : 0;
-	var page = (data.page || Math.floor(fr / 20)) + 1;
+	const $board = $stage.dialog.lbTable.empty();
+	const fr = data.data[0] ? data.data[0].rank : 0;
+	const page = (data.page || Math.floor(fr / 20)) + 1;
 	
-	data.data.forEach(function(item, index){
-		var profile = $data.users[item.id];
+	data.data.forEach((item, index) => {
+		let profile = $data.users[item.id];
 		
 		if(profile) profile = profile.profile.title || profile.profile.name;
 		else profile = L['hidden'];
 		
 		item.score = Number(item.score);
-		$board.append($("<tr>").attr('id', "ranking-" + item.id)
-			.addClass("ranking-" + (item.rank + 1))
+		$board.append($("<tr>").attr('id', `ranking-${item.id}`)
+			.addClass(`ranking-${item.rank + 1}`)
 			.append($("<td>").html(item.rank + 1))
 			.append($("<td>")
 				.append(getLevelImage(item.score).addClass("ranking-image"))
@@ -1643,27 +1595,26 @@ function drawLeaderboard(data){
 			.append($("<td>").html(commify(item.score)))
 		);
 	});
-	$("#ranking-" + $data.id).addClass("ranking-me");
-	$stage.dialog.lbPage.html(L['page'] + " " + page);
+	$(`#ranking-${$data.id}`).addClass("ranking-me");
+	$stage.dialog.lbPage.html(`${L['page']} ${page}`);
 	$stage.dialog.lbPrev.attr('disabled', page <= 1);
 	$stage.dialog.lbNext.attr('disabled', data.data.length < 15);
 	$stage.dialog.lbMe.attr('disabled', !!$data.guest);
 	$data._lbpage = page - 1;
 }
 function updateCommunity(){
-	var i, o, p, memo;
-	var len = 0;
+	let len = 0;
 	
 	$stage.dialog.commFriends.empty();
-	for(i in $data.friends){
+	for(const i in $data.friends){
 		len++;
-		memo = $data.friends[i];
-		o = $data._friends[i] || {};
-		p = ($data.users[i] || {}).profile;
+		const memo = $data.friends[i];
+		const o = $data._friends[i] || {};
+		const p = ($data.users[i] || {}).profile;
 		
-		$stage.dialog.commFriends.append($("<div>").addClass("cf-item").attr('id', "cfi-" + i)
-			.append($("<div>").addClass("cfi-status cfi-stat-" + (o.server ? 'on' : 'off')))
-			.append($("<div>").addClass("cfi-server").html(o.server ? L['server_' + o.server] : "-"))
+		$stage.dialog.commFriends.append($("<div>").addClass("cf-item").attr('id', `cfi-${i}`)
+			.append($("<div>").addClass(`cfi-status cfi-stat-${o.server ? 'on' : 'off'}`))
+			.append($("<div>").addClass("cfi-server").html(o.server ? L[`server_${o.server}`] : "-"))
 			.append($("<div>").addClass("cfi-name ellipse").text(p ? (p.title || p.name) : L['hidden']))
 			.append($("<div>").addClass("cfi-memo ellipse").text(memo))
 			.append($("<div>").addClass("cfi-menu")
@@ -1673,38 +1624,38 @@ function updateCommunity(){
 		);
 	}
 	function requestEditMemo(e){
-		var id = $(e.currentTarget).parent().parent().attr('id').slice(4);
-		var _memo = $data.friends[id];
-		var memo = prompt(L['friendEditMemo'], _memo);
+		const id = $(e.currentTarget).parent().parent().attr('id').slice(4);
+		const _memo = $data.friends[id];
+		const memo = prompt(L['friendEditMemo'], _memo);
 		
 		if(!memo) return;
-		send('friendEdit', { id: id, memo: memo }, true);
+		send('friendEdit', { id, memo }, true);
 	}
 	function requestRemoveFriend(e){
-		var id = $(e.currentTarget).parent().parent().attr('id').slice(4);
-		var memo = $data.friends[id];
+		const id = $(e.currentTarget).parent().parent().attr('id').slice(4);
+		const memo = $data.friends[id];
 		
 		if($data._friends[id].server) return fail(455);
-		if(!confirm(memo + "(#" + id.substr(0, 5) + ")\n" + L['friendSureRemove'])) return;
-		send('friendRemove', { id: id }, true);
+		if(!confirm(`${memo}(#${id.substr(0, 5)})\n${L['friendSureRemove']}`)) return;
+		send('friendRemove', { id }, true);
 	}
-	$("#CommunityDiag .dialog-title").html(L['communityText'] + " (" + len + " / 100)");
+	$("#CommunityDiag .dialog-title").html(`${L['communityText']} (${len} / 100)`);
 }
 function requestRoomInfo(id){
-	var o = $data.rooms[id];
-	var $pls = $("#ri-players").empty();
+	const o = $data.rooms[id];
+	const $pls = $("#ri-players").empty();
 	
 	$data._roominfo = id;
 	$("#RoomInfoDiag .dialog-title").html(id + L['sRoomInfo']);
 	$("#ri-title").empty();
 	if(o.password) $("#ri-title").append($("<i>").addClass("fa fa-lock"), "&nbsp;");
 	$("#ri-title").append(document.createTextNode(badWords(o.title || "")));
-	$("#ri-mode").html(L['mode' + MODE[o.mode]]);
-	$("#ri-round").html(o.round + ", " + o.time + L['SECOND']);
-	$("#ri-limit").html(o.players.length + " / " + o.limit);
-	o.players.forEach(function(p, i){
-		var $p, $moremi;
-		var rd = o.readies[p] || {};
+	$("#ri-mode").html(L[`mode${MODE[o.mode]}`]);
+	$("#ri-round").html(`${o.round}, ${o.time}${L['SECOND']}`);
+	$("#ri-limit").html(`${o.players.length} / ${o.limit}`);
+	o.players.forEach((p, i) => {
+		let $p, $moremi;
+		const rd = o.readies[p] || {};
 		
 		p = $data.users[p] || NULL_USER;
 		if(o.players[i].robot){
@@ -1715,10 +1666,10 @@ function requestRoomInfo(id){
 		$pls.append($("<div>").addClass("ri-player")
 			.append($moremi = $("<div>").addClass("moremi rip-moremi"))
 			.append($p = $("<div>").addClass("ellipse rip-title").text(getDisplayName(p)))
-			.append($("<div>").addClass("rip-team team-" + rd.t).html($("#team-" + rd.t).html()))
-			.append($("<div>").addClass("rip-form").html(L['pform_' + rd.f]))
+			.append($("<div>").addClass(`rip-team team-${rd.t}`).html($(`#team-${rd.t}`).html()))
+			.append($("<div>").addClass("rip-form").html(L[`pform_${rd.f}`]))
 		);
-		if(p.id == o.master) $p.prepend($("<label>").addClass("rip-master").html("[" + L['master'] + "]&nbsp;"));
+		if(p.id == o.master) $p.prepend($("<label>").addClass("rip-master").html(`[${L['master']}]&nbsp;`));
 		$p.prepend(getLevelImage(p.data.score).addClass("profile-level rip-level"));
 		
 		renderMoremi($moremi, p.equip);
@@ -1727,10 +1678,10 @@ function requestRoomInfo(id){
 	$stage.dialog.roomInfo.show();
 }
 function requestProfile(id){
-	var o = $data.users[id] || $data.robots[id];
-	var $rec = $("#profile-record").empty();
-	var $pi, $ex;
-	var i;
+	const o = $data.users[id] || $data.robots[id];
+	const $rec = $("#profile-record").empty();
+	let $pi, $ex;
+	let i;
 	
 	if(!o){
 		notice(L['error_405']);
@@ -1741,13 +1692,13 @@ function requestProfile(id){
 		.append($("<div>").addClass("profile-head-item")
 			.append(getImage(o.profile.image).addClass("profile-image"))
 			.append($("<div>").addClass("profile-title ellipse").text(getDisplayName(o))
-				.append($("<label>").addClass("profile-tag").html(" #" + o.id.toString().substr(0, 5)))
+				.append($("<label>").addClass("profile-tag").html(` #${o.id.toString().substr(0, 5)}`))
 			)
 		)
 		.append($("<div>").addClass("profile-head-item")
 			.append(getLevelImage(o.data.score).addClass("profile-level"))
-			.append($("<div>").addClass("profile-level-text").html(L['LEVEL'] + " " + (i = getLevel(o.data.score))))
-			.append($("<div>").addClass("profile-score-text").html(commify(o.data.score) + " / " + commify(EXP[i - 1]) + L['PTS']))
+			.append($("<div>").addClass("profile-level-text").html(`${L['LEVEL']} ${i = getLevel(o.data.score)}`))
+			.append($("<div>").addClass("profile-score-text").html(`${commify(o.data.score)} / ${commify(EXP[i - 1])}${L['PTS']}`))
 		)
 		.append($ex = $("<div>").addClass("profile-head-item profile-exordial ellipse").text(badWords(o.exordial || ""))
 			.append($("<div>").addClass("expl").css({ 'white-space': "normal", 'width': 300, 'font-size': "11px" }).text(o.exordial))
@@ -1760,11 +1711,11 @@ function requestProfile(id){
 		$stage.dialog.profileLevel.hide();
 		$("#profile-place").html(o.place ? (o.place + L['roomNumber']) : L['lobby']);
 		for(i in o.data.record){
-			var r = o.data.record[i];
+			const r = o.data.record[i];
 			
 			$rec.append($("<div>").addClass("profile-record-field")
-				.append($("<div>").addClass("profile-field-name").html(L['mode' + i]))
-				.append($("<div>").addClass("profile-field-record").html(r[0] + L['P'] + " " + r[1] + L['W']))
+				.append($("<div>").addClass("profile-field-name").html(L[`mode${i}`]))
+				.append($("<div>").addClass("profile-field-record").html(`${r[0] + L['P']} ${r[1]}${L['W']}`))
 				.append($("<div>").addClass("profile-field-score").html(commify(r[2]) + L['PTS']))
 			);
 		}
@@ -1793,10 +1744,8 @@ function requestProfile(id){
 	global.expl($ex);
 }
 function requestInvite(id){
-	var nick;
-	
 	if(id != "AI"){
-		nick = getDisplayName($data.users[id]);
+		const nick = getDisplayName($data.users[id]);
 		if(!confirm(nick + L['sureInvite'])) return;
 	}
 	send('invite', { target: id });
@@ -1820,16 +1769,16 @@ function clearGame(){
 	$data._relay = false;
 }
 function gameReady(){
-	var i, u;
+	let u;
 	
-	for(i in $data.room.players){
+	for(const i in $data.room.players){
 		if($data._replay){
 			u = $rec.users[$data.room.players[i]] || $data.room.players[i];
 		}else{
 			u = $data.users[$data.room.players[i]] || $data.robots[$data.room.players[i].id];
 		}
 		u.game.score = 0;
-		delete $data["_s"+$data.room.players[i]];
+		delete $data[`_s${$data.room.players[i]}`];
 	}
 	delete $data.lastFail;
 	$data.failCombo = 0;
@@ -1843,25 +1792,23 @@ function gameReady(){
 	$stage.game.display.html(L['soon']);
 	playSound('game_start');
 	forkChat();
-	addTimeout(function(){
+	addTimeout(() => {
 		$stage.box.room.height(360).hide();
 		$stage.chat.scrollTop(999999999);
 	}, 500);
 }
 function replayPrevInit(){
-	var i;
-	
-	for(i in $data.room.game.seq){
+	for(const i in $data.room.game.seq){
 		if($data.room.game.seq[i].robot){
 			$data.room.game.seq[i].game.score = 0;
 		}
 	}
 	$rec.users = {};
-	for(i in $rec.players){
-		var id = $rec.players[i].id;
-		var rd = $rec.readies[id] || {};
-		var u = $data.users[id] || $data.robots[id];
-		var po = id;
+	for(const i in $rec.players){
+		const id = $rec.players[i].id;
+		const rd = $rec.readies[id] || {};
+		let u;
+		let po = id;
 		
 		if($rec.players[i].robot){
 			u = $rec.users[id] = { robot: true };
@@ -1880,8 +1827,6 @@ function replayPrevInit(){
 	$data._rf = 0;
 }
 function replayReady(){
-	var i;
-	
 	replayStop();
 	$data._replay = true;
 	$data.room = {
@@ -1897,7 +1842,7 @@ function replayReady(){
 		readies: $rec.readies
 	};
 	replayPrevInit();
-	for(i in $rec.events){
+	for(const i in $rec.events){
 		$data.room.events.push($rec.events[i]);
 	}
 	$stage.box.userList.hide();
@@ -1913,7 +1858,7 @@ function replayReady(){
 			.append($("<button>").html(L['replayPause']).on('click', replayPause))
 			.append($("<button>").html(L['replayPrev']).on('click', replayPrev))
 		);
-	$data._gpp = L['replay'] + " - " + (new Date($rec.time)).toLocaleString();
+	$data._gpp = `${L['replay']} - ${(new Date($rec.time)).toLocaleString()}`;
 	$data._gtt = $data.room.events[$data.room.events.length - 1].time;
 	$data._eventTime = 0;
 	$data._rt = addTimeout(replayTick, 2000);
@@ -1922,21 +1867,19 @@ function replayReady(){
 	replayStatus();
 }
 function replayPrev(e){
-	var ev = $data.room.events[--$data._rf];
-	var c;
-	var to;
+	let ev = $data.room.events[--$data._rf];
 	
 	if(!ev) return;
-	c = ev.time;
+	let c = ev.time;
 	do{
 		if(!(ev = $data.room.events[--$data._rf])) break;
 	}while(c - ev.time < 1000);
 	
-	to = $data._rf - 1;
+	const to = $data._rf - 1;
 	replayPrevInit();
 	c = $data.muteEff;
 	$data.muteEff = true;
-	for(i=0; i<to; i++){
+	for(let i=0; i<to; i++){
 		replayTick();
 	}
 	$(".deltaScore").remove();
@@ -1970,7 +1913,7 @@ function replayPrev(e){
 	replayTick(true);*/
 }
 function replayPause(e){
-	var p = $data._rpause = !$data._rpause;
+	const p = $data._rpause = !$data._rpause;
 	
 	$(e.target).html(p ? L['replayResume'] : L['replayPause']);
 }
@@ -1979,15 +1922,11 @@ function replayNext(e){
 	replayTick();
 }
 function replayStatus(){
-	$data.$gpt.html($data._gpp
-		+ " (" + ($data._eventTime * 0.001).toFixed(1) + L['SECOND']
-		+ " / " + ($data._gtt * 0.001).toFixed(1) + L['SECOND']
-		+ ")"
-	);
+	$data.$gpt.html(`${$data._gpp} (${($data._eventTime * 0.001).toFixed(1)}${L['SECOND']} / ${($data._gtt * 0.001).toFixed(1)}${L['SECOND']})`);
 }
 function replayTick(stay){
-	var event = $data.room.events[$data._rf];
-	var args, i;
+	const event = $data.room.events[$data._rf];
+	
 	
 	clearTimeout($data._rt);
 	if(!stay) $data._rf++;
@@ -1999,7 +1938,7 @@ function replayTick(stay){
 		$data._rf--;
 		return $data._rt = addTimeout(replayTick, 100);
 	}
-	args = event.data;
+	const args = event.data;
 	if(args.hint) args.hint = { _id: args.hint };
 	if(args.type == 'chat') args.timestamp = $rec.time + event.time;
 	
@@ -2021,8 +1960,6 @@ function replayStop(){
 	playBGM('lobby');
 }
 function startRecord(title){
-	var i, u;
-	
 	$rec = {
 		version: $data.version,
 		me: $data.id,
@@ -2038,11 +1975,9 @@ function startRecord(title){
 		readies: $data.room.readies,
 		time: (new Date()).getTime()
 	};
-	for(i in $data.room.players){
-		var o;
-		
-		u = $data.users[$data.room.players[i]] || $data.room.players[i];
-		o = { id: u.id, score: 0 };
+	for(const i in $data.room.players){
+		let u = $data.users[$data.room.players[i]] || $data.room.players[i];
+		const o = { id: u.id, score: 0 };
 		if(u.robot){
 			o.id = u.id;
 			o.robot = true;
@@ -2052,7 +1987,7 @@ function startRecord(title){
 			o.data = u.data;
 			o.equip = u.equip;
 		}
-		o.title = "#" + u.id; // u.profile.title;
+		o.title = `#${u.id}`; // u.profile.title;
 		// o.image = u.profile.image;
 		$rec.players.push(o);
 	}
@@ -2064,18 +1999,18 @@ function stopRecord(){
 function recordEvent(data){
 	if($data._replay) return;
 	if(!$rec) return;
-	var i, _data = data;
+	const _data = data;
 
-	if(!data.hasOwnProperty('type')) return;
+	if(!hasOwn(data, 'type')) return;
 	if(data.type == "room") return;
 	if(data.type == "obtain") return;
 	data = {};
-	for(i in _data) data[i] = _data[i];
-	if(data.profile) data.profile = { id: data.profile.id, title: "#" + data.profile.id };
-	if(data.user) data.user = { id: data.user.profile.id, profile: { id: data.user.profile.id, title: "#" + data.user.profile.id }, data: { score: 0 }, equip: {} };
+	for(const i in _data) data[i] = _data[i];
+	if(data.profile) data.profile = { id: data.profile.id, title: `#${data.profile.id}` };
+	if(data.user) data.user = { id: data.user.profile.id, profile: { id: data.user.profile.id, title: `#${data.user.profile.id}` }, data: { score: 0 }, equip: {} };
 	
 	$rec.events.push({
-		data: data,
+		data,
 		time: (new Date()).getTime() - $rec.time
 	});
 }
@@ -2102,27 +2037,24 @@ function clearBoard(){
 	$(".game-user-bomb").removeClass("game-user-bomb");
 }
 function drawRound(round){
-	var i;
-	
 	$stage.game.round.empty();
-	for(i=0; i<$data.room.round; i++){
-		$stage.game.round.append($l = $("<label>").html($data.room.game.title[i]));
+	for(let i=0; i<$data.room.round; i++){
+		const $l = $("<label>").html($data.room.game.title[i]);
+		
+		$stage.game.round.append($l);
 		if((i+1) == round) $l.addClass("rounds-current");
 	}
 }
 function turnGoing(){
 	route("turnGoing");
 }
-function turnHint(data){
-	route("turnHint", data);
-}
 function turnError(code, text){
 	$stage.game.display.empty().append($("<label>").addClass("game-fail-text")
-		.text((L['turnError_'+code] ? (L['turnError_'+code] + ": ") : "") + text)
+		.text((L[`turnError_${code}`] ? (`${L[`turnError_${code}`]  }: `) : "") + text)
 	);
 	playSound('fail');
 	clearTimeout($data._fail);
-	$data._fail = addTimeout(function(){
+	$data._fail = addTimeout(() => {
 		$stage.game.display.html($data._char);
 	}, 1800);
 }
@@ -2136,7 +2068,7 @@ function addScore(id, score){
 }
 function drawObtainedScore($uc, $sc){
 	$uc.append($sc);
-	addTimeout(function(){ $sc.remove(); }, 2000);
+	addTimeout(() => { $sc.remove(); }, 2000);
 	
 	return $uc;
 }
@@ -2145,19 +2077,18 @@ function turnEnd(id, data){
 }
 function roundEnd(result, data){
 	if(!data) data = {};
-	var i, o, r;
-	var $b = $(".result-board").empty();
-	var $o, $p;
-	var lvUp, sc;
-	var addit, addp;
+	let o;
+	const $b = $(".result-board").empty();
+	let $o, $p;
+	let sc;
 	
 	$(".result-me-expl").empty();
 	$stage.game.display.html(L['roundEnd']);
 	$data._resultPage = 1;
 	$data._result = null;
 	$data._relay = false;
-	for(i in result){
-		r = result[i];
+	for(const i in result){
+		const r = result[i];
 		if($data._replay){
 			o = $rec.users[r.id];
 		}else{
@@ -2170,22 +2101,22 @@ function roundEnd(result, data){
 		if(!r.reward) continue;
 		
 		r.reward.score = $data._replay ? 0 : Math.round(r.reward.score);
-		lvUp = getLevel(sc = o.data.score) > getLevel(o.data.score - r.reward.score);
+		const lvUp = getLevel(sc = o.data.score) > getLevel(o.data.score - r.reward.score);
 		
 		$b.append($o = $("<div>").addClass("result-board-item")
 			.append($p = $("<div>").addClass("result-board-rank").html(r.rank + 1))
 			.append(getLevelImage(sc).addClass("result-board-level"))
 			.append($("<div>").addClass("result-board-name").text(getDisplayName(o)))
 			.append($("<div>").addClass("result-board-score")
-				.html(data.scores ? (L['avg'] + " " + commify(data.scores[r.id]) + L['kpm']) : (commify(r.score || 0) + L['PTS']))
+				.html(data.scores ? (`${L['avg']} ${commify(data.scores[r.id])}${L['kpm']}`) : (commify(r.score || 0) + L['PTS']))
 			)
-			.append($("<div>").addClass("result-board-reward").html(r.reward.score ? ("+" + commify(r.reward.score)) : "-"))
+			.append($("<div>").addClass("result-board-reward").html(r.reward.score ? (`+${commify(r.reward.score)}`) : "-"))
 			.append($("<div>").addClass("result-board-lvup").css('display', lvUp ? "block" : "none")
 				.append($("<i>").addClass("fa fa-arrow-up"))
 				.append($("<div>").html(L['lvUp']))
 			)
 		);
-		if(o.game.team) $p.addClass("team-" + o.game.team);
+		if(o.game.team) $p.addClass(`team-${o.game.team}`);
 		if(r.id == $data.id){
 			r.exp = o.data.score - r.reward.score;
 			r.level = getLevel(r.exp);
@@ -2197,8 +2128,8 @@ function roundEnd(result, data){
 	$(".result-me").css('opacity', 0);
 	$data._coef = 0;
 	if($data._result){
-		addit = $data._result.reward.score - $data._result.reward._score;
-		addp = $data._result.reward.money - $data._result.reward._money;
+		let addit = $data._result.reward.score - $data._result.reward._score;
+		let addp = $data._result.reward.money - $data._result.reward._money;
 		
 		$data._result._exp = $data._result.exp;
 		$data._result._score = $data._result.reward.score;
@@ -2208,33 +2139,30 @@ function roundEnd(result, data){
 		$data._result._addp = addp;
 		
 		if(addit > 0){
-			addit = "<label class='result-me-bonus'>(+" + commify(addit) + ")</label>";
+			addit = `<label class='result-me-bonus'>(+${commify(addit)})</label>`;
 		}else addit = "";
 		if(addp > 0){
-			addp = "<label class='result-me-bonus'>(+" + commify(addp) + ")</label>";
+			addp = `<label class='result-me-bonus'>(+${commify(addp)})</label>`;
 		}else addp = "";
 		
-		notice(L['scoreGain'] + ": " + commify($data._result.reward.score) + ", " + L['moneyGain'] + ": " + commify($data._result.reward.money));
+		notice(`${L['scoreGain']}: ${commify($data._result.reward.score)}, ${L['moneyGain']}: ${commify($data._result.reward.money)}`);
 		$(".result-me").css('opacity', 1);
-		$(".result-me-score").html(L['scoreGain']+" +"+commify($data._result.reward.score)+addit);
-		$(".result-me-money").html(L['moneyGain']+" +"+commify($data._result.reward.money)+addp);
+		$(".result-me-score").html(`${L['scoreGain']} +${commify($data._result.reward.score)}${addit}`);
+		$(".result-me-money").html(`${L['moneyGain']} +${commify($data._result.reward.money)}${addp}`);
 	}
 	function roundEndAnimation(first){
-		var v, nl;
-		var going;
-		
 		$data._result.goal = EXP[$data._result.level - 1];
 		$data._result.before = EXP[$data._result.level - 2] || 0;
 		/*if(first){
 			$data._result._before = $data._result.before;
 		}*/
 		if($data._result.reward.score > 0){
-			v = $data._result.reward.score * $data._coef;
+			let v = $data._result.reward.score * $data._coef;
 			if(v < 0.05 && $data._coef) v = $data._result.reward.score;
 			
 			$data._result.reward.score -= v;
 			$data._result.exp += v;
-			nl = getLevel($data._result.exp);
+			const nl = getLevel($data._result.exp);
 			if($data._result.level != nl){
 				$data._result._boing -= $data._result.goal - $data._result._exp;
 				$data._result._exp = $data._result.goal;
@@ -2244,20 +2172,20 @@ function roundEnd(result, data){
 			
 			addTimeout(roundEndAnimation, 50);
 		}
-		going = $data._result.exp - $data._result._exp;
+		const going = $data._result.exp - $data._result._exp;
 		draw('before', $data._result._exp, $data._result.before, $data._result.goal);
 		draw('current', Math.min(going, $data._result._boing), 0, $data._result.goal - $data._result.before);
 		draw('bonus', Math.max(0, going - $data._result._boing), 0, $data._result.goal - $data._result.before);
 		
 		$(".result-me-level-body").html($data._result.level);
-		$(".result-me-score-text").html(commify(Math.round($data._result.exp)) + " / " + commify($data._result.goal));
+		$(".result-me-score-text").html(`${commify(Math.round($data._result.exp))} / ${commify($data._result.goal)}`);
 	}
 	function draw(phase, val, before, goal){
-		$(".result-me-" + phase + "-bar").width((val - before) / (goal - before) * 100 + "%");
+		$(`.result-me-${phase}-bar`).width(`${(val - before) / (goal - before) * 100}%`);
 	}
 	function explainReward(orgX, orgM, list){
-		var $sb, $mb;
-		var $R = $("<div>")
+		let $sb, $mb;
+		const $R = $("<div>")
 			.append($("<h4>").html(L['scoreGain']))
 			.append($sb = $("<div>"))
 			.append($("<h4>").html(L['moneyGain']))
@@ -2265,20 +2193,20 @@ function roundEnd(result, data){
 		
 		row($sb, L['scoreOrigin'], orgX);
 		row($mb, L['moneyOrigin'], orgM);
-		list.forEach(function(item){
-			var from = item.charAt(0);
-			var type = item.charAt(1);
-			var target = item.slice(2, 5);
-			var value = Number(item.slice(5));
-			var $t, vtx, org;
+		list.forEach((item) => {
+			const from = item.charAt(0);
+			const type = item.charAt(1);
+			const target = item.slice(2, 5);
+			const value = Number(item.slice(5));
+			let $t, vtx, org;
 			
 			if(target == 'EXP') $t = $sb, org = orgX;
 			else if(target == 'MNY') $t = $mb, org = orgM;
 			
-			if(type == 'g') vtx = "+" + (org * value).toFixed(1);
-			else if(type == 'h') vtx = "+" + Math.floor(value);
+			if(type == 'g') vtx = `+${(org * value).toFixed(1)}`;
+			else if(type == 'h') vtx = `+${Math.floor(value)}`;
 			
-			row($t, L['bonusFrom_' + from], vtx);
+			row($t, L[`bonusFrom_${from}`], vtx);
 		});
 		function row($t, h, b){
 			$t.append($("<h5>").addClass("result-me-blog-head").html(h))
@@ -2286,29 +2214,28 @@ function roundEnd(result, data){
 		}
 		return $R;
 	}
-	addTimeout(function(){
+	addTimeout(() => {
 		showDialog($stage.dialog.result);
 		if($data._result) roundEndAnimation(true);
 		$stage.dialog.result.css('opacity', 0).animate({ opacity: 1 }, 500);
-		addTimeout(function(){
+		addTimeout(() => {
 			$data._coef = 0.05;
 		}, 500);
 	}, 2000);
 	stopRecord();
 }
 function drawRanking(ranks){
-	var $b = $(".result-board").empty();
-	var $o, $v;
-	var me;
+	const $b = $(".result-board").empty();
+	let $o, $v;
 	
 	$data._resultPage = 2;
 	if(!ranks) return $stage.dialog.resultOK.trigger('click');
-	for(i in ranks.list){
-		r = ranks.list[i];
-		o = $data.users[r.id] || {
+	for(const i in ranks.list){
+		const r = ranks.list[i];
+		const o = $data.users[r.id] || {
 			profile: { title: L['hidden'] }
 		};
-		me = r.id == $data.id;
+		const me = r.id == $data.id;
 		
 		$b.append($o = $("<div>").addClass("result-board-item")
 			.append($("<div>").addClass("result-board-rank").html(r.rank + 1))
@@ -2329,7 +2256,7 @@ function drawRanking(ranks){
 	}
 }
 function kickVoting(target){
-	var op = $data.users[target].profile;
+	const op = $data.users[target].profile;
 	
 	$("#kick-vote-text").text((op.title || op.name) + L['kickVoteText']);
 	$data.kickTime = 10;
@@ -2343,22 +2270,22 @@ function kickVoteTick(){
 	else $stage.dialog.kickVoteY.trigger('click');
 }
 function loadShop(){
-	var $body = $("#shop-shelf");
+	const $body = $("#shop-shelf");
 	
 	$body.html(L['LOADING']);
-	processShop(function(res){
+	processShop((res) => {
 		$body.empty();
 		if($data.guest) res.error = 423;
 		if(res.error){
 			$stage.menu.shop.trigger('click');
 			return fail(res.error);
 		}
-		res.goods.sort(function(a, b){ return b.updatedAt - a.updatedAt; }).forEach(function(item, index, my){
+		res.goods.sort((a, b) => b.updatedAt - a.updatedAt).forEach((item, index, my) => {
 			if(item.cost < 0) return;
-			var url = iImage(false, item);
+			const url = iImage(false, item);
 			
-			$body.append($("<div>").attr('id', "goods_" + item._id).addClass("goods")
-				.append($("<div>").addClass("jt-image goods-image").css('background-image', "url(" + url + ")"))
+			$body.append($("<div>").attr('id', `goods_${item._id}`).addClass("goods")
+				.append($("<div>").addClass("jt-image goods-image").css('background-image', `url(${url})`))
 				.append($("<div>").addClass("goods-title").html(iName(item._id)))
 				.append($("<div>").addClass("goods-cost").html(commify(item.cost) + L['ping']))
 				.append(explainGoods(item, false))
@@ -2370,39 +2297,36 @@ function loadShop(){
 	$("#shop-type-all").addClass("selected");
 }
 function filterShop(by){
-	var isAll = by === true;
-	var $o, obj;
-	var i;
+	const isAll = by === true;
 	
 	if(!isAll) by = by.split(',');
-	for(i in $data.shop){
-		obj = $data.shop[i];
+	for(const i in $data.shop){
+		const obj = $data.shop[i];
 		if(obj.cost < 0) continue;
-		$o = $("#goods_" + i).show();
+		const $o = $(`#goods_${i}`).show();
 		if(isAll) continue;
 		if(by.indexOf(obj.group) == -1) $o.hide();
 	}
 }
 function explainGoods(item, equipped, expire){
-	var i;
-	var $R = $("<div>").addClass("expl dress-expl")
+	const $R = $("<div>").addClass("expl dress-expl")
 		.append($("<div>").addClass("dress-item-title").html(iName(item._id) + (equipped ? L['equipped'] : "")))
-		.append($("<div>").addClass("dress-item-group").html(L['GROUP_' + item.group]))
+		.append($("<div>").addClass("dress-item-group").html(L[`GROUP_${item.group}`]))
 		.append($("<div>").addClass("dress-item-expl").html(iDesc(item._id)));
-	var $opts = $("<div>").addClass("dress-item-opts");
-	var txt;
+	const $opts = $("<div>").addClass("dress-item-opts");
+	let txt;
 	
-	if(item.term) $R.append($("<div>").addClass("dress-item-term").html(Math.floor(item.term / 86400) + L['DATE'] + " " + L['ITEM_TERM']));
+	if(item.term) $R.append($("<div>").addClass("dress-item-term").html(`${Math.floor(item.term / 86400) + L['DATE']} ${L['ITEM_TERM']}`));
 	if(expire) $R.append($("<div>").addClass("dress-item-term").html((new Date(expire * 1000)).toLocaleString() + L['ITEM_TERMED']));
-	for(i in item.options){
+	for(const i in item.options){
 		if(i == "gif") continue;
-		var k = i.charAt(0);
+		const k = i.charAt(0);
 		
 		txt = item.options[i];
-		if(k == 'g') txt = "+" + (txt * 100).toFixed(1) + "%p";
-		else if(k == 'h') txt = "+" + txt;
+		if(k == 'g') txt = `+${(txt * 100).toFixed(1)}%p`;
+		else if(k == 'h') txt = `+${txt}`;
 		
-		$opts.append($("<label>").addClass("item-opts-head").html(L['OPTS_' + i]))
+		$opts.append($("<label>").addClass("item-opts-head").html(L[`OPTS_${i}`]))
 			.append($("<label>").addClass("item-opts-body").html(txt))
 			.append($("<br>"));
 	}
@@ -2410,34 +2334,31 @@ function explainGoods(item, equipped, expire){
 	return $R;
 }
 function processShop(callback){
-	var i;
-	
-	$.get("/shop", function(res){
+	$.get("/shop", (res) => {
 		$data.shop = {};
-		for(i in res.goods){
+		for(const i in res.goods){
 			$data.shop[res.goods[i]._id] = res.goods[i];
 		}
 		if(callback) callback(res);
 	});
 }
 function onGoods(e){
-	var id = $(e.currentTarget).attr('id').slice(6);
-	var $obj = $data.shop[id];
-	var my = $data.users[$data.id];
-	var ping = my.money;
-	var after = ping - $obj.cost;
-	var $oj;
-	var spt = L['surePurchase'];
-	var i, ceq = {};
+	const id = $(e.currentTarget).attr('id').slice(6);
+	const $obj = $data.shop[id];
+	const my = $data.users[$data.id];
+	const ping = my.money;
+	const after = ping - $obj.cost;
+	let spt = L['surePurchase'];
+	const ceq = {};
 	
-	if($data.box) if($data.box[id]) spt = L['alreadyGot'] + " " + spt;
+	if($data.box) if($data.box[id]) spt = `${L['alreadyGot']} ${spt}`;
 	showDialog($stage.dialog.purchase, true);
 	$("#purchase-ping-before").html(commify(ping) + L['ping']);
 	$("#purchase-ping-cost").html(commify($obj.cost) + L['ping']);
 	$("#purchase-item-name").html(L[id][0]);
-	$oj = $("#purchase-ping-after").html(commify(after) + L['ping']);
+	const $oj = $("#purchase-ping-after").html(commify(after) + L['ping']);
 	$("#purchase-item-desc").html((after < 0) ? L['notEnoughMoney'] : spt);
-	for(i in my.equip) ceq[i] = my.equip[i];
+	for(const i in my.equip) ceq[i] = my.equip[i];
 	ceq[($obj.group == "Mhand") ? [ "Mlhand", "Mrhand" ][Math.floor(Math.random() * 2)] : $obj.group] = id;
 	
 	renderMoremi("#moremi-after", ceq);
@@ -2454,34 +2375,35 @@ function vibrate(level){
 	if(level < 1) return;
 	
 	$("#Middle").css('padding-top', level);
-	addTimeout(function(){
+	addTimeout(() => {
 		$("#Middle").css('padding-top', 0);
 		addTimeout(vibrate, 50, level * 0.7);
 	}, 50);
 }
 function pushDisplay(text, mean, theme, wc){
-	var len;
-	var mode = MODE[$data.room.mode];
-	var isKKT = mode == "KKT";
-	var isRev = mode == "KAP";
-	var beat = BEAT[len = text.length];
-	var ta, kkt;
-	var i, j = 0;
-	var $l;
-	var tick = $data.turnTime / 96;
-	var sg = $data.turnTime / 12;
+	let len;
+	const mode = MODE[$data.room.mode];
+	const isKKT = mode == "KKT";
+	const isRev = mode == "KAP";
+	let beat = BEAT[len = text.length];
+	let ta;
+	let i;
+	let j = 0;
+	let $l;
+	const tick = $data.turnTime / 96;
+	const sg = $data.turnTime / 12;
 	
 	$stage.game.display.empty();
 	if(beat){
-		ta = 'As' + $data._speed;
+		ta = `As${$data._speed}`;
 		beat = beat.split("");
 	}else if(RULE[mode].lang == "en" && len < 10){
-		ta = 'As' + $data._speed;
+		ta = `As${$data._speed}`;
 	}else{
 		ta = 'Al';
 		vibrate(len);
 	}
-	kkt = 'K'+$data._speed;
+	const kkt = `K${$data._speed}`;
 	
 	if(beat){
 		for(i in beat){
@@ -2494,8 +2416,8 @@ function pushDisplay(text, mean, theme, wc){
 				.html(isRev ? text.charAt(len - j - 1) : text.charAt(j))
 			);
 			j++;
-			addTimeout(function($l, snd){
-				var anim = { 'margin-top': 0 };
+			addTimeout(($l, snd) => {
+				const anim = { 'margin-top': 0 };
 				
 				playSound(snd);
 				if($l.html() == $data.mission){
@@ -2513,11 +2435,11 @@ function pushDisplay(text, mean, theme, wc){
 	}else{
 		j = "";
 		if(isRev) for(i=0; i<len; i++){
-			addTimeout(function(t){
+			addTimeout((t) => {
 				playSound(ta);
 				if(t == $data.mission){
 					playSound('mission');
-					j = "<label style='color: #66FF66;'>" + t + "</label>" + j;
+					j = `<label style='color: #66FF66;'>${t}</label>${j}`;
 				}else{
 					j = t + j;
 				}
@@ -2525,11 +2447,11 @@ function pushDisplay(text, mean, theme, wc){
 			}, Number(i) * sg / len, text[len - i - 1]);
 		}
 		else for(i=0; i<len; i++){
-			addTimeout(function(t){
+			addTimeout((t) => {
 				playSound(ta);
 				if(t == $data.mission){
 					playSound('mission');
-					j += "<label style='color: #66FF66;'>" + t + "</label>";
+					j += `<label style='color: #66FF66;'>${t}</label>`;
 				}else{
 					j += t;
 				}
@@ -2537,9 +2459,9 @@ function pushDisplay(text, mean, theme, wc){
 			}, Number(i) * sg / len, text[i]);
 		}
 	}
-	addTimeout(function(){
+	addTimeout(() => {
 		for(i=0; i<3; i++){
-			addTimeout(function(v){
+			addTimeout((v) => {
 				if(isKKT){
 					if(v == 1) return;
 					else playSound('kung');
@@ -2551,14 +2473,14 @@ function pushDisplay(text, mean, theme, wc){
 		}
 		addTimeout(pushHistory, tick * 4, text, mean, theme, wc);
 		if(!isKKT){
-			var ks = playSound(kkt);
+			const ks = playSound(kkt);
 			foldJjoripingOnKSound(kkt, ks);
 		}
 	}, sg);
 }
 function pushHint(hint){
-	var v = processWord("", hint);
-	var $obj;
+	const v = processWord("", hint);
+	let $obj;
 	
 	$stage.game.hints.append(
 		$obj = $("<div>").addClass("hint-item")
@@ -2569,9 +2491,8 @@ function pushHint(hint){
 	global.expl($obj);
 }
 function pushHistory(text, mean, theme, wc){
-	var $v, $w, $x;
-	var wcs = wc ? wc.split(',') : [], wd = {};
-	var val;
+	let $v;
+	const wcs = wc ? wc.split(',') : [], wd = {};
 	
 	$stage.game.history.prepend($v = $("<div>")
 		.addClass("ellipse history-item")
@@ -2579,23 +2500,23 @@ function pushHistory(text, mean, theme, wc){
 		.animate({ width: 200 })
 		.html(text)
 	);
-	$w = $stage.game.history.children();
-	if($w.length > 6){
-		$w.last().remove();
+	const $words = $stage.game.history.children();
+	if($words.length > 6){
+		$words.last().remove();
 	}
-	val = processWord(text, mean, theme, wcs);
+	const val = processWord(text, mean, theme, wcs);
 	/*val = mean;
 	if(theme) val = "<label class='history-theme-c'>&lt;" + theme + "&gt;</label> " + val;*/
 	
-	wcs.forEach(function(item){
+	wcs.forEach((item) => {
 		if(wd[item]) return;
-		if(!L['class_'+item]) return;
+		if(!L[`class_${item}`]) return;
 		wd[item] = true;
-		$v.append($("<label>").addClass("history-class").html(L['class_'+item]));
+		$v.append($("<label>").addClass("history-class").html(L[`class_${item}`]));
 	});
-	$v.append($w = $("<div>").addClass("history-mean ellipse").append(val))
-		.append($x = $("<div>").addClass("expl").css({ 'width': 200, 'white-space': "normal" })
-			.html("<h5 style='color: #BBBBBB;'>" + val.html() + "</h5>")
+	$v.append($("<div>").addClass("history-mean ellipse").append(val))
+		.append($("<div>").addClass("expl").css({ 'width': 200, 'white-space': "normal" })
+			.html(`<h5 style='color: #BBBBBB;'>${val.html()}</h5>`)
 		);
 	global.expl($v);
 }
@@ -2604,35 +2525,26 @@ function processNormal(word, mean){
 }
 function processWord(word, _mean, _theme, _wcs){
 	if(!_mean || _mean.indexOf("＂") == -1) return processNormal(word, _mean);
-	var $R = $("<label>").addClass("word");
-	var means = _mean.split(/＂[0-9]+＂/).slice(1).map(function(m1){
-		return (m1.indexOf("［") == -1) ? [[ m1 ]] : m1.split(/［[0-9]+］/).slice(1).map(function(m2){
-			return m2.split(/（[0-9]+）/).slice(1);
-		});
-	});
-	var types = _wcs ? _wcs.map(function(_wc){
-		return L['class_' + _wc];
-	}) : [];
-	var themes = _theme ? _theme.split(',').map(function(_t){
-		return L['theme_' + _t];
-	}) : [];
-	var ms = means.length > 1;
+	const $R = $("<label>").addClass("word");
+	const means = _mean.split(/＂[0-9]+＂/).slice(1).map((m1) => (m1.indexOf("［") == -1) ? [[ m1 ]] : m1.split(/［[0-9]+］/).slice(1).map((m2) => m2.split(/（[0-9]+）/).slice(1)));
+	const themes = _theme ? _theme.split(',').map((_t) => L[`theme_${_t}`]) : [];
+	const ms = means.length > 1;
 	
-	means.forEach(function(m1, x1){
-		var $m1 = $("<label>").addClass("word-m1");
-		var m1s = m1.length > 1;
+	means.forEach((m1, x1) => {
+		const $m1 = $("<label>").addClass("word-m1");
+		const m1s = m1.length > 1;
 		
 		if(ms) $m1.append($("<label>").addClass("word-head word-m1-head").html(x1 + 1));
-		m1.forEach(function(m2, x2){
-			var $m2 = $("<label>").addClass("word-m2");
-			var m2l = m2.length;
-			var m2s = m2l > 1;
-			var tl = themes.splice(0, m2l);
+		m1.forEach((m2, x2) => {
+			const $m2 = $("<label>").addClass("word-m2");
+			const m2l = m2.length;
+			const m2s = m2l > 1;
+			const tl = themes.splice(0, m2l);
 			
 			if(m1s) $m2.append($("<label>").addClass("word-head word-m2-head").html(x2 + 1));
-			m2.forEach(function(m3, x3){
-				var $m3 = $("<label>").addClass("word-m3");
-				var _t = tl.shift();
+			m2.forEach((m3, x3) => {
+				const $m3 = $("<label>").addClass("word-m3");
+				const _t = tl.shift();
 				
 				if(m2s) $m3.append($("<label>").addClass("word-head word-m3-head").html(x3 + 1));
 				if(_t) $m3.append($("<label>").addClass("word-theme").html(_t));
@@ -2645,24 +2557,24 @@ function processWord(word, _mean, _theme, _wcs){
 		$R.append($m1);
 	});
 	function formMean(v){
-		return v.replace(/\$\$[^\$]+\$\$/g, function(item){
-			var txt = item.slice(2, item.length - 2)
-				.replace(/\^\{([^\}]+)\}/g, "<sup>$1</sup>")
-				.replace(/_\{([^\}]+)\}/g, "<sub>$1</sub>")
+		return v.replace(/\$\$[^$]+\$\$/g, (item) => {
+			const txt = item.slice(2, item.length - 2)
+				.replace(/\^\{([^}]+)\}/g, "<sup>$1</sup>")
+				.replace(/_\{([^}]+)\}/g, "<sub>$1</sub>")
 				.replace(/\\geq/g, "≥")
 			;
 			
-			return "<equ>" + txt + "</equ>";
+			return `<equ>${txt}</equ>`;
 		})
-		.replace(/\*\*([^\*]+)\*\*/g, "<sup>$1</sup>")
-		.replace(/\*([^\*]+)\*/g, "<sub>$1</sub>");
+		.replace(/\*\*([^*]+)\*\*/g, "<sup>$1</sup>")
+		.replace(/\*([^*]+)\*/g, "<sub>$1</sub>");
 	}
 	return $R;
 }
 function getCharText(char, subChar, wordLength){
-	var res = char + (subChar ? ("("+subChar+")") : "");
+	let res = char + (subChar ? (`(${subChar})`) : "");
 	
-	if(wordLength) res += "<label class='jjo-display-word-length'>(" + wordLength + ")</label>";
+	if(wordLength) res += `<label class='jjo-display-word-length'>(${wordLength})</label>`;
 	
 	return res;
 }
@@ -2674,58 +2586,56 @@ function getRequiredScore(lv){
 	);
 }
 function getLevel(score){
-	var i, l = EXP.length;
+	let i;
+	const l = EXP.length;
 	
 	for(i=0; i<l; i++) if(score < EXP[i]) break;
 	return i+1;
 }
 function getLevelImage(score){
-	var lv = getLevel(score) - 1;
-	var lX = (lv % 25) * -100;
-	var lY = Math.floor(lv * 0.04) * -100;
+	const lv = getLevel(score) - 1;
+	const lX = (lv % 25) * -100;
+	const lY = Math.floor(lv * 0.04) * -100;
 	
 	// return getImage("/img/kkutu/lv/lv" + zeroPadding(lv+1, 4) + ".png");
 	return $("<div>").css({
 		'float': "left",
 		'background-image': "url('/img/kkutu/lv/newlv.png')",
-		'background-position': lX + "% " + lY + "%",
+		'background-position': `${lX}% ${lY}%`,
 		'background-size': "2560%"
 	});
 }
 function getImage(url){
-	return $("<div>").addClass("jt-image").css('background-image', "url('"+url+"')");
+	return $("<div>").addClass("jt-image").css('background-image', `url('${url}')`);
 }
 function getOptions(mode, opts, hash){
-	var R = [ L["mode"+MODE[mode]] ];
-	var i, k;
+	const R = [ L[`mode${MODE[mode]}`] ];
 	
-	for(i in OPTIONS){
-		k = OPTIONS[i].name.toLowerCase();
-		if(opts[k]) R.push(L['opt' + OPTIONS[i].name]);
+	for(const i in OPTIONS){
+		const k = OPTIONS[i].name.toLowerCase();
+		if(opts[k]) R.push(L[`opt${OPTIONS[i].name}`]);
 	}
 	if(hash) R.push(opts.injpick.join('|'));
 	
 	return hash ? R.toString() : R;
 }
 function setRoomHead($obj, room){
-	var opts = getOptions(room.mode, room.opts);
-	var rule = RULE[MODE[room.mode]];
-	var $rm;
+	const opts = getOptions(room.mode, room.opts);
+	const rule = RULE[MODE[room.mode]];
+	let $rm;
 	
 	$obj.empty()
-		.append($("<h5>").addClass("room-head-number").html("["+(room.practice ? L['practice'] : room.id)+"]"))
+		.append($("<h5>").addClass("room-head-number").html(`[${room.practice ? L['practice'] : room.id}]`))
 		.append($("<h5>").addClass("room-head-title").text(badWords(room.title)))
 		.append($rm = $("<h5>").addClass("room-head-mode ellipse").html(opts.join(" / ")))
-		.append($("<h5>").addClass("room-head-limit").html((mobile ? "" : (L['players'] + " ")) + room.players.length + " / " +room.limit))
-		.append($("<h5>").addClass("room-head-round").html(L['rounds'] + " " + room.round))
+		.append($("<h5>").addClass("room-head-limit").html(`${(mobile ? "" : (`${L['players']} `)) + room.players.length  } / ${ room.limit}`))
+		.append($("<h5>").addClass("room-head-round").html(`${L['rounds']} ${room.round}`))
 		.append($("<h5>").addClass("room-head-time").html(room.time + L['SECOND']));
 		
 	// 특수 규칙이 많으면 말줄임표로 잘리므로 전체 목록(과 고른 주제)은 툴팁으로 보여준다.
-	var expl = "<h5>" + opts.join(" / ") + "</h5>";
+	let expl = `<h5>${opts.join(" / ")}</h5>`;
 	if(rule.opts.indexOf("ijp") != -1){
-		expl += "<h5>" + room.opts.injpick.map(function(item){
-			return L["theme_" + item];
-		}) + "</h5>";
+		expl += `<h5>${room.opts.injpick.map((item) => L[`theme_${item}`])  }</h5>`;
 	}
 	$rm.append($("<div>").addClass("expl").html(expl));
 	global.expl($obj);
@@ -2733,17 +2643,17 @@ function setRoomHead($obj, room){
 function loadSounds(list, callback){
 	$data._lsRemain = list.length;
 	
-	list.forEach(function(v){
+	list.forEach((v) => {
 		getAudio(v.key, v.value, callback);
 	});
 }
 function getAudio(k, url, cb){
-	var req = new XMLHttpRequest();
+	const req = new XMLHttpRequest();
 	
 	req.open("GET", /*($data.PUBLIC ? "http://jjo.kr" : "") +*/ url);
 	req.responseType = "arraybuffer";
 	req.onload = function(e){
-		if(audioContext) audioContext.decodeAudioData(e.target.response, function(buf){
+		if(audioContext) audioContext.decodeAudioData(e.target.response, (buf) => {
 			$sound[k] = buf;
 			done();
 		}, onErr); else onErr();
@@ -2758,14 +2668,14 @@ function getAudio(k, url, cb){
 		}else loading(L['loadRemain'] + $data._lsRemain);
 	}
 	function AudioSound(url){
-		var my = this;
+		const my = this;
 		
 		this.audio = new Audio(url);
 		this.audio.preload = "metadata";
 		this.durationMs = null;
 		
 		function updateDuration(){
-			var d = my.audio && my.audio.duration;
+			const d = my.audio && my.audio.duration;
 			if(isFinite(d) && d > 0) my.durationMs = d * 1000;
 		}
 		if(this.audio.addEventListener){
@@ -2796,13 +2706,13 @@ function stopBGM(){
 	}
 }
 function playSound(key, loop){
-	var src, sound;
-	var bgmMuted = loop && $data.BGMVolume == 0;
-	var effectMuted = !loop && $data.EffectVolume == 0;
+	let src;
+	const bgmMuted = loop && $data.BGMVolume == 0;
+	const effectMuted = !loop && $data.EffectVolume == 0;
 	
-	sound = $sound[key] || $sound.missing;
-	if(window.hasOwnProperty("AudioBuffer") && sound instanceof AudioBuffer){
-		var gainNode = audioContext.createGain();
+	const sound = $sound[key] || $sound.missing;
+	if(hasOwn(window, "AudioBuffer") && sound instanceof AudioBuffer){
+		const gainNode = audioContext.createGain();
 		src = audioContext.createBufferSource();
 		src.startedAt = audioContext.currentTime;
 		src.loop = loop;
@@ -2818,7 +2728,7 @@ function playSound(key, loop){
 	}else{
 		if(sound.readyState) sound.audio.currentTime = 0;
 		sound.audio.loop = loop || false;
-		sound.audio.volume = mute ? 0 : ((loop ? $data.BGMVolume : $data.EffectVolume) || 0.5);
+		sound.audio.volume = (bgmMuted || effectMuted) ? 0 : ((loop ? $data.BGMVolume : $data.EffectVolume) || 0.5);
 		src = sound;
 	}
 	if($_sound[key]) $_sound[key].stop();
@@ -2833,12 +2743,10 @@ function playSound(key, loop){
 	return src;
 }
 function stopAllSounds(){
-	var i;
-	
-	for(i in $_sound) $_sound[i].stop();
+	for(const i in $_sound) $_sound[i].stop();
 }
 function tryJoin(id){
-	var pw;
+	let pw;
 	
 	if(!$data.rooms[id]) return;
 	if($data.rooms[id].password){
@@ -2846,14 +2754,14 @@ function tryJoin(id){
 		if(!pw) return;
 	}
 	$data._pw = pw;
-	send('enter', { id: id, password: pw });
+	send('enter', { id, password: pw });
 }
 function clearChat(){
 	$("#Chat").empty();
 }
 function forkChat(){
-	var $cs = $("#Chat,#chat-log-board");
-	var lh = $cs.children(".chat-item").last().get(0);
+	const $cs = $("#Chat,#chat-log-board");
+	const lh = $cs.children(".chat-item").last().get(0);
 	
 	if(lh) if(lh.tagName == "HR") return;
 	$cs.append($("<hr>").addClass("chat-item"));
@@ -2863,14 +2771,15 @@ function badWords(text){
 	return text.replace(BAD, "♥♥");
 }
 function chatBalloon(text, id, flag){
-	$("#cb-" + id).remove();
-	var offset = ((flag & 2) ? $("#game-user-" + id) : $("#room-user-" + id)).offset();
-	var img = (flag == 2) ? "chat-balloon-bot" : "chat-balloon-tip";
-	var $obj = $("<div>").addClass("chat-balloon")
-		.attr('id', "cb-" + id)
-		.append($("<div>").addClass("jt-image " + img))
-		[(flag == 2) ? 'prepend' : 'append']($("<h4>").text(text));
-	var ot, ol;
+	$(`#cb-${id}`).remove();
+	const offset = ((flag & 2) ? $(`#game-user-${id}`) : $(`#room-user-${id}`)).offset();
+	const img = (flag == 2) ? "chat-balloon-bot" : "chat-balloon-tip";
+	const $obj = $("<div>").addClass("chat-balloon")
+		.attr('id', `cb-${id}`)
+		.append($("<div>").addClass(`jt-image ${img}`));
+	
+	$obj[(flag == 2) ? 'prepend' : 'append']($("<h4>").text(text));
+	let ot, ol;
 	
 	if(!offset) return;
 	$stage.balloons.append($obj);
@@ -2879,15 +2788,14 @@ function chatBalloon(text, id, flag){
 	else if(flag == 3) ot = 5, ol = 210;
 	else ot = 40, ol = 110;
 	$obj.css({ top: offset.top + ot, left: offset.left + ol });
-	addTimeout(function(){
-		$obj.animate({ 'opacity': 0 }, 500, function(){ $obj.remove(); });
+	addTimeout(() => {
+		$obj.animate({ 'opacity': 0 }, 500, () => { $obj.remove(); });
 	}, 2500);
 }
 function chat(profile, msg, from, timestamp){
-	var time = timestamp ? new Date(timestamp) : new Date();
-	var equip = $data.users[profile.id] ? $data.users[profile.id].equip : {};
-	var $bar, $msg, $item;
-	var link;
+	const time = timestamp ? new Date(timestamp) : new Date();
+	const equip = $data.users[profile.id] ? $data.users[profile.id].equip : {};
+	let $bar, $msg, $item;
 	
 	if($data._shut[profile.title || profile.name]) return;
 	if(from){
@@ -2907,19 +2815,19 @@ function chat(profile, msg, from, timestamp){
 		.append($("<div>").addClass("chat-stamp").text(time.toLocaleTimeString()))
 	);
 	if(timestamp) $bar.prepend($("<i>").addClass("fa fa-video-camera"));
-	$bar.on('click', function(e){
+	$bar.on('click', (e) => {
 		requestProfile(profile.id);
 	});
 	$stage.chatLog.append($item = $item.clone());
-	$item.append($("<div>").addClass("expl").css('font-weight', "normal").html("#" + (profile.id || "").substr(0, 5)));
+	$item.append($("<div>").addClass("expl").css('font-weight', "normal").html(`#${(profile.id || "").substr(0, 5)}`));
 	
-	if(link = msg.match(/https?:\/\/[\w\.\?\/&#%=\-\+]+/g)){
+	if(msg.match(/https?:\/\/[\w.?/&#%=\-+]+/)){
 		// 링크 문자열을 HTML/스크립트 문자열에 이어 붙이지 않고 DOM 노드로 만들어 XSS를 막는다.
 		$msg.empty();
-		msg.split(/(https?:\/\/[\w\.\?\/&#%=\-\+]+)/g).forEach(function(part, idx){
+		msg.split(/(https?:\/\/[\w.?/&#%=\-+]+)/g).forEach((part, idx) => {
 			if(!part) return;
 			if(idx % 2 == 0) return $msg.append(document.createTextNode(part));
-			$msg.append($("<a>").attr('href', "#").css('color', "#2222FF").text(part).on('click', function(e){
+			$msg.append($("<a>").attr('href', "#").css('color', "#2222FF").text(part).on('click', (e) => {
 				e.preventDefault();
 				if(confirm(L['linkWarning'])) window.open(part);
 			}));
@@ -2927,9 +2835,9 @@ function chat(profile, msg, from, timestamp){
 	}
 	if(from){
 		if(from !== true) $data._recentFrom = from;
-		$msg.prepend($("<label>").css({ 'color': "#7777FF", 'font-weight': "bold" }).text("<" + L['whisper'] + ">"));
+		$msg.prepend($("<label>").css({ 'color': "#7777FF", 'font-weight': "bold" }).text(`<${L['whisper']}>`));
 	}
-	addonNickname($bar, { equip: equip });
+	addonNickname($bar, { equip });
 	$stage.chat.scrollTop(999999999);
 }
 function drawCanvas (data) {
@@ -2942,7 +2850,7 @@ function diffNotValid(data) {
 	route('diffNotValid', data);
 }
 function notice(msg, head){
-	var time = new Date();
+	const time = new Date();
 	
 	playSound('k');
 	stackChat();
@@ -2955,8 +2863,8 @@ function notice(msg, head){
 	if(head == "tail") console.warn(time.toLocaleString(), msg);
 }
 function stackChat(){
-	var $v = $("#Chat .chat-item");
-	var $w = $("#chat-log-board .chat-item");
+	const $v = $("#Chat .chat-item");
+	const $w = $("#chat-log-board .chat-item");
 	
 	if($v.length > 99){
 		$v.first().remove();
@@ -2966,7 +2874,7 @@ function stackChat(){
 	}
 }
 function iGoods(key){
-	var obj;
+	let obj;
 	
 	if(key.charAt() == "$"){
 		obj = $data.shop[key.slice(0, 4)];
@@ -2985,7 +2893,7 @@ function iGoods(key){
 	};
 }
 function iName(key){
-	if(key.charAt() == "$") return L[key.slice(0, 4)][0] + ' - ' + key.slice(4);
+	if(key.charAt() == "$") return `${L[key.slice(0, 4)][0]} - ${key.slice(4)}`;
 	else return L[key][0];
 }
 function iDesc(key){
@@ -2993,25 +2901,22 @@ function iDesc(key){
 	else return L[key][1];
 }
 function iImage(key, sObj){
-	var obj;
-	var gif;
-	
 	if(key){
 		if(key.charAt() == "$"){
 			return iDynImage(key.slice(1, 4), key.slice(4));
 		}
 	}else if(typeof sObj == "string") sObj = { _id: "def", group: sObj, options: {} };
-	obj = $data.shop[key] || sObj;
-	gif = obj.options.hasOwnProperty('gif') ? ".gif" : ".png";
-	if(obj.group.slice(0, 3) == "BDG") return "/img/kkutu/moremi/badge/" + obj._id + gif;
+	const obj = $data.shop[key] || sObj;
+	const gif = hasOwn(obj.options, 'gif') ? ".gif" : ".png";
+	if(obj.group.slice(0, 3) == "BDG") return `/img/kkutu/moremi/badge/${obj._id}${gif}`;
 	return (obj.group.charAt(0) == 'M')
-		? "/img/kkutu/moremi/" + obj.group.slice(1) + "/" + obj._id + gif
-		: "/img/kkutu/shop/" + obj._id + ".png";
+		? `/img/kkutu/moremi/${obj.group.slice(1)}/${obj._id}${gif}`
+		: `/img/kkutu/shop/${obj._id}.png`;
 }
 function iDynImage(group, data){
-	var canvas = document.createElement("canvas");
-	var ctx = canvas.getContext('2d');
-	var i;
+	const canvas = document.createElement("canvas");
+	const ctx = canvas.getContext('2d');
+	let i;
 	
 	canvas.width = canvas.height = 50;
 	ctx.font = "24px NBGothic";
@@ -3043,37 +2948,37 @@ function queueObtain(data){
 }
 function drawObtain(data){
 	playSound('success');
-	$("#obtain-image").css('background-image', "url(" + iImage(data.key) + ")");
+	$("#obtain-image").css('background-image', `url(${iImage(data.key)})`);
 	$("#obtain-name").html(iName(data.key));
 }
 function getBlockedUntilText(until){
-	var blockedUntil = parseInt(until);
+	let blockedUntil = parseInt(until);
 	
 	if(isNaN(blockedUntil)) return "";
 	if(blockedUntil == -1) return "\n제한 시점: 영구";
 	blockedUntil = new Date(blockedUntil);
-	return "\n제한 시점: " + blockedUntil.getFullYear() + "년 " + (blockedUntil.getMonth() + 1) + "월 " +
-		blockedUntil.getDate() + "일 " + blockedUntil.getHours() + "시 " + blockedUntil.getMinutes() + "분까지";
+	return `\n제한 시점: ${blockedUntil.getFullYear()}년 ${blockedUntil.getMonth() + 1}월 ${ 
+		blockedUntil.getDate()}일 ${blockedUntil.getHours()}시 ${blockedUntil.getMinutes()}분까지`;
 }
 function getDisplayName(user){
 	return user.nickname || user.profile.title || user.profile.name;
 }
 function renderMoremi(target, equip){
-	var $obj = $(target).empty();
-	var LR = { 'Mlhand': "Mhand", 'Mrhand': "Mhand" };
-	var i, key;
+	const $obj = $(target).empty();
+	const LR = { 'Mlhand': "Mhand", 'Mrhand': "Mhand" };
+	let key;
 	
 	if(!equip) equip = {};
-	for(i in MOREMI_PART){
-		key = 'M' + MOREMI_PART[i];
+	for(const i in MOREMI_PART){
+		key = `M${MOREMI_PART[i]}`;
 		
 		$obj.append($("<img>")
-			.addClass("moremies moremi-" + key.slice(1))
+			.addClass(`moremies moremi-${key.slice(1)}`)
 			.attr('src', iImage(equip[key], LR[key] || key))
 			.css({ 'width': "100%", 'height': "100%" })
 		);
 	}
-	if(key = equip['BDG']){
+	if((key = equip['BDG'])){
 		$obj.append($("<img>")
 			.addClass("moremies moremi-badge")
 			.attr('src', iImage(key))
@@ -3087,7 +2992,7 @@ function renderMoremi(target, equip){
 	$obj.children(".moremi-rhand").css('transform', "scaleX(-1)");
 }
 function commify(val){
-	var tester = /(^[+-]?\d+)(\d{3})/;
+	const tester = /(^[+-]?\d+)(\d{3})/;
 	
 	if(val === null) return "?";
 	
@@ -3097,17 +3002,17 @@ function commify(val){
 	return val;
 }
 function setLocation(place){
-	if(place) location.hash = "#"+place;
+	if(place) location.hash = `#${place}`;
 	else location.hash = "";
 }
 function fail(code){
-	return alert(L['error_' + code]);
+	return alert(L[`error_${code}`]);
 }
 function yell(msg){
 	$stage.yell.show().css('opacity', 1).html(msg);
-	addTimeout(function(){
+	addTimeout(() => {
 		$stage.yell.animate({ 'opacity': 0 }, 3000);
-		addTimeout(function(){
+		addTimeout(() => {
 			$stage.yell.hide();
 		}, 3000);
 	}, 1000);

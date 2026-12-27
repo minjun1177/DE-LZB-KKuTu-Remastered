@@ -17,9 +17,6 @@
  */
 
 $lib.Classic.roundReady = function(data){
-	var i, len = $data.room.game.title.length;
-	var $l;
-	
 	clearBoard();
 	$data._roundTime = $data.room.time * 1000;
 	$stage.game.display.html(getCharText(data.char, data.subChar));
@@ -32,7 +29,7 @@ $lib.Classic.roundReady = function(data){
 	}
 	drawRound(data.round);
 	playSound('round_start');
-	recordEvent('roundReady', { data: data });
+	recordEvent('roundReady', { data });
 };
 $lib.Classic.turnStart = function(data){
 	$data.room.game.turn = data.turn;
@@ -42,7 +39,7 @@ $lib.Classic.turnStart = function(data){
 	data.id = $data._tid;
 	
 	$stage.game.display.html($data._char = getCharText(data.char, data.subChar, data.wordLength));
-	$("#game-user-"+data.id).addClass("game-user-current");
+	$(`#game-user-${data.id}`).addClass("game-user-current");
 	if(!$data._replay){
 		$stage.game.here.css('display', (data.id == $data.id) ? "block" : "none");
 		if(data.id == $data.id){
@@ -54,16 +51,15 @@ $lib.Classic.turnStart = function(data){
 	
 	ws.onmessage = _onMessage;
 	clearInterval($data._tTime);
-	clearTrespasses();
 	$data._chars = [ data.char, data.subChar ];
 	$data._speed = data.speed;
 	$data._tTime = addInterval(turnGoing, TICK);
 	$data.turnTime = data.turnTime;
 	$data._turnTime = data.turnTime;
 	$data._roundTime = data.roundTime;
-	$data._turnSound = playSound("T"+data.speed);
+	$data._turnSound = playSound(`T${data.speed}`);
 	recordEvent('turnStart', {
-		data: data
+		data
 	});
 };
 $lib.Classic.turnGoing = function(){
@@ -75,17 +71,16 @@ $lib.Classic.turnGoing = function(){
 		.width($data._timePercent())
 		.html(($data._turnTime*0.001).toFixed(1) + L['SECOND']);
 	$stage.game.roundBar
-		.width($data._roundTime/$data.room.time*0.1 + "%")
+		.width(`${$data._roundTime/$data.room.time*0.1}%`)
 		.html(($data._roundTime*0.001).toFixed(1) + L['SECOND']);
 	
 	if(!$stage.game.roundBar.hasClass("round-extreme")) if($data._roundTime <= 5000) $stage.game.roundBar.addClass("round-extreme");
 };
 $lib.Classic.turnEnd = function(id, data){
-	var $sc = $("<div>")
+	const $sc = $("<div>")
 		.addClass("deltaScore")
-		.html((data.score > 0) ? ("+" + (data.score - data.bonus)) : data.score);
-	var $uc = $(".game-user-current");
-	var hi;
+		.html((data.score > 0) ? (`+${data.score - data.bonus}`) : data.score);
+	const $uc = $(".game-user-current");
 	
 	if($data._turnSound) $data._turnSound.stop();
 	addScore(id, data.score);
@@ -105,7 +100,7 @@ $lib.Classic.turnEnd = function(id, data){
 	}
 	if(data.hint){
 		data.hint = data.hint._id;
-		hi = data.hint.indexOf($data._chars[0]);
+		let hi = data.hint.indexOf($data._chars[0]);
 		if(hi == -1) hi = data.hint.indexOf($data._chars[1]);
 		
 		if(MODE[$data.room.mode] == "KAP") $stage.game.display.empty()
@@ -116,10 +111,10 @@ $lib.Classic.turnEnd = function(id, data){
 			.append($("<label>").css('color', "#AAAAAA").html(data.hint.slice(hi + 1)));
 	}
 	if(data.bonus){
-		mobile ? $sc.html("+" + (b.score - b.bonus) + "+" + b.bonus) : addTimeout(function(){
-			var $bc = $("<div>")
+		mobile ? $sc.html(`+${data.score - data.bonus}+${data.bonus}`) : addTimeout(() => {
+			const $bc = $("<div>")
 				.addClass("deltaScore bonus")
-				.html("+" + data.bonus);
+				.html(`+${data.bonus}`);
 			
 			drawObtainedScore($uc, $bc);
 		}, 500);

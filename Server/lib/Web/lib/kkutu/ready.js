@@ -16,9 +16,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-$(document).ready(function(){
+$(document).ready(() => {
 	window.differ = new diff_match_patch()
-	var i;
 	
 	$data.PUBLIC = $("#PUBLIC").html() == "true";
 	$data.URL = $("#URL").html();
@@ -51,7 +50,7 @@ $(document).ready(function(){
 	$data._shut = {};
 	$data.usersR = {};
 	EXP.push(getRequiredScore(1));
-	for(i=2; i<MAX_LEVEL; i++){
+	for(let i=2; i<MAX_LEVEL; i++){
 		EXP.push(EXP[i-2] + getRequiredScore(i));
 	}
 	EXP[MAX_LEVEL - 1] = Infinity;
@@ -203,12 +202,12 @@ $(document).ready(function(){
 		{ key: "kung", value: "/media/kkutu/kung.mp3" },
 		{ key: "horr", value: "/media/kkutu/horr.mp3" },
 	];
-	for(i=0; i<=10; i++) $data._soundList.push(
-		{ key: "T"+i, value: "/media/kkutu/T"+i+".mp3" },
-		{ key: "K"+i, value: "/media/kkutu/K"+i+".mp3" },
-		{ key: "As"+i, value: "/media/kkutu/As"+i+".mp3" }
+	for(let i=0; i<=10; i++) $data._soundList.push(
+		{ key: `T${i}`, value: `/media/kkutu/T${i}.mp3` },
+		{ key: `K${i}`, value: `/media/kkutu/K${i}.mp3` },
+		{ key: `As${i}`, value: `/media/kkutu/As${i}.mp3` }
 	);
-	loadSounds($data._soundList, function(){
+	loadSounds($data._soundList, () => {
 		processShop(connect);
 	});
 	delete $data._soundList;
@@ -220,31 +219,29 @@ $(document).ready(function(){
 	MODE = Object.keys(RULE);
 	mobile = $("#mobile").html() == "true";
 	if(mobile) TICK = 200;
-	$data._timePercent = false ? function(){
-		return $data._turnTime / $data.turnTime * 100 + "%";
-	} : function(){
-		var pos = $data._turnSound.audio ? $data._turnSound.audio.currentTime : (audioContext.currentTime - $data._turnSound.startedAt);
+	$data._timePercent = function(){
+		const pos = $data._turnSound.audio ? $data._turnSound.audio.currentTime : (audioContext.currentTime - $data._turnSound.startedAt);
 		
-		return (100 - pos/$data.turnTime*100000) + "%";
+		return `${100 - pos/$data.turnTime*100000}%`;
 	};
 	$data.setRoom = function(id, data){
-		var isLobby = getOnly() == "for-lobby";
+		const isLobby = getOnly() == "for-lobby";
 		
 		if(data == null){
 			delete $data.rooms[id];
-			if(isLobby) $("#room-" + id).remove();
+			if(isLobby) $(`#room-${id}`).remove();
 		}else{
 			// $data.rooms[id] = data;
-			if(isLobby && !$data.rooms[id]) $stage.lobby.roomList.append($("<div>").attr('id', "room-" + id));
+			if(isLobby && !$data.rooms[id]) $stage.lobby.roomList.append($("<div>").attr('id', `room-${id}`));
 			$data.rooms[id] = data;
-			if(isLobby) $("#room-" + id).replaceWith(roomListBar(data));
+			if(isLobby) $(`#room-${id}`).replaceWith(roomListBar(data));
 		}
 		// updateRoomList();
 	};
 	$data.setUser = function(id, data){
-		var only = getOnly();
-		var needed = only == "for-lobby" || only == "for-master";
-		var $obj;
+		const only = getOnly();
+		const needed = only == "for-lobby" || only == "for-master";
+		let $obj;
 		
 		if($data._replay){
 			$rec.users[id] = data;
@@ -252,7 +249,7 @@ $(document).ready(function(){
 		}
 		if(data == null){
 			delete $data.users[id];
-			if(needed) $("#users-item-" + id + ",#invite-item-" + id).remove();
+			if(needed) $(`#users-item-${id},#invite-item-${id}`).remove();
 		}else{
 			if(needed && !$data.users[id]){
 				$obj = userListBar(data, only == "for-master");
@@ -262,8 +259,8 @@ $(document).ready(function(){
 			}
 			$data.users[id] = data;
 			if(needed){
-				if($obj) $("#" + $obj.attr('id')).replaceWith($obj);
-				else $("#" + ((only == "for-lobby") ? "users-item-" : "invite-item") + id).replaceWith(userListBar(data, only == "for-master"));
+				if($obj) $(`#${$obj.attr('id')}`).replaceWith($obj);
+				else $(`#${(only == "for-lobby") ? "users-item-" : "invite-item"}${id}`).replaceWith(userListBar(data, only == "for-master"));
 			}
 		}
 	};
@@ -273,13 +270,13 @@ $(document).ready(function(){
 		$("#intro-start").hide();
 		$("#intro").show();
 	}, 1400);*/
-	$(document).on('paste', function(e){
+	$(document).on('paste', (e) => {
 		if($data.room) if($data.room.gaming){
 			e.preventDefault();
 			return false;
 		}
 	});
-	$stage.talk.on('drop', function(e){
+	$stage.talk.on('drop', (e) => {
 		if($data.room) if($data.room.gaming){
 			e.preventDefault();
 			return false;
@@ -287,31 +284,31 @@ $(document).ready(function(){
 	});
 	$data.opts = $.cookie('kks');
 	if($data.opts){
-		var opts = JSON.parse($data.opts);
+		const opts = JSON.parse($data.opts);
 		if(typeof opts.bv === "undefined") opts.bv = $("#bgm-volume").val();
 		if(typeof opts.ev === "undefined") opts.ev = $("#effect-volume").val();
 		applyOptions(opts);
 	}else{
 		$("#jjoriping-fold").attr('checked', false);
 	}
-	$(".dialog-head .dialog-title").on('mousedown', function(e){
-		var $pd = $(e.currentTarget).parents(".dialog");
+	$(".dialog-head .dialog-title").on('mousedown', (e) => {
+		const $pd = $(e.currentTarget).parents(".dialog");
 		
 		$(".dialog-front").removeClass("dialog-front");
 		$pd.addClass("dialog-front");
 		startDrag($pd, e.pageX, e.pageY);
-	}).on('mouseup', function(e){
+	}).on('mouseup', (e) => {
 		stopDrag();
 	});
 	// addInterval(checkInput, 1);
-	$stage.chatBtn.on('click', function(e){
+	$stage.chatBtn.on('click', (e) => {
 		checkInput();
 		
-		var value = (mobile && $stage.game.here.is(':visible'))
+		const value = (mobile && $stage.game.here.is(':visible'))
 			? $stage.game.hereText.val()
 			: $stage.talk.val();
 		if(!value) return;
-		var o = { value: value.trim() };
+		const o = { value: value.trim() };
 		if(o.value[0] == "/"){
 			o.cmd = o.value.split(" ");
 			runCommand(o.cmd);
@@ -322,30 +319,30 @@ $(document).ready(function(){
 			send('talk', o);
 		}
 		if($data._whisper){
-			$stage.talk.val("/e " + $data._whisper + " ");
+			$stage.talk.val(`/e ${$data._whisper} `);
 			delete $data._whisper;
 		}else{
 			$stage.talk.val("");
 		}
 		$stage.game.hereText.val("");
 	}).hotkey($stage.talk, 13).hotkey($stage.game.hereText, 13);
-	$("#cw-q-input").on('keydown', function(e){
+	$("#cw-q-input").on('keydown', (e) => {
 		if(e.keyCode == 13){
-			var $target = $(e.currentTarget);
-			var value = $target.val();
-			var o = { relay: true, data: $data._sel, value: value };
+			const $target = $(e.currentTarget);
+			const value = $target.val();
+			const o = { relay: true, data: $data._sel, value };
 			
 			if(!value) return;
 			send('talk', o);
 			$target.val("");
 		}
-	}).on('focusout', function(e){
+	}).on('focusout', (e) => {
 		$(".cw-q-body").empty();
 		$stage.game.cwcmd.css('opacity', 0);
 	});
-	$("#room-limit").on('change', function(e){
-		var $target = $(e.currentTarget);
-		var value = $target.val();
+	$("#room-limit").on('change', (e) => {
+		const $target = $(e.currentTarget);
+		const value = $target.val();
 		
 		if(value < 2 || value > 8){
 			$target.css('color', "#FF4444");
@@ -353,9 +350,9 @@ $(document).ready(function(){
 			$target.css('color', "");
 		}
 	});
-	$("#room-round").on('change', function(e){
-		var $target = $(e.currentTarget);
-		var value = $target.val();
+	$("#room-round").on('change', (e) => {
+		const $target = $(e.currentTarget);
+		const value = $target.val();
 		
 		if(value < 1 || value > 10){
 			$target.css('color', "#FF4444");
@@ -363,19 +360,19 @@ $(document).ready(function(){
 			$target.css('color', "");
 		}
 	});
-	$stage.game.here.on('click', function(e){
+	$stage.game.here.on('click', (e) => {
 		mobile || $stage.talk.focus();
 	});
-	$stage.talk.on('keyup', function(e){
+	$stage.talk.on('keyup', (e) => {
 		$stage.game.hereText.val($stage.talk.val());
 	});
-	$(window).on('beforeunload', function(e){
+	$(window).on('beforeunload', (e) => {
 		if($data.room) return L['sureExit'];
 	});
 	function startDrag($diag, sx, sy){
-		var pos = $diag.position();
-		$(window).on('mousemove', function(e){
-			var dx = e.pageX - sx, dy = e.pageY - sy;
+		const pos = $diag.position();
+		$(window).on('mousemove', (e) => {
+			const dx = e.pageX - sx, dy = e.pageY - sy;
 			
 			$diag.css('left', pos.left + dx);
 			$diag.css('top', pos.top + dy);
@@ -389,34 +386,34 @@ $(document).ready(function(){
 		.append($("<div>").addClass("graph-bar result-me-current-bar"))
 		.append($("<div>").addClass("graph-bar result-me-bonus-bar"));
 // 메뉴 버튼
-	for(i in $stage.dialog){
+	for(const i in $stage.dialog){
 		if($stage.dialog[i].children(".dialog-head").hasClass("no-close")) continue;
 		
-		$stage.dialog[i].children(".dialog-head").append($("<div>").addClass("closeBtn").on('click', function(e){
+		$stage.dialog[i].children(".dialog-head").append($("<div>").addClass("closeBtn").on('click', (e) => {
 			$(e.currentTarget).parent().parent().hide();
 		}).hotkey(false, 27));
 	}
-	$stage.menu.help.on('click', function(e){
+	$stage.menu.help.on('click', (e) => {
 		$("#help-board").attr('src', "/help");
 		showDialog($stage.dialog.help);
 	});
-	$stage.menu.setting.on('click', function(e){
+	$stage.menu.setting.on('click', (e) => {
 		showDialog($stage.dialog.setting);
 	});
-	$stage.menu.community.on('click', function(e){
+	$stage.menu.community.on('click', (e) => {
 		if($data.guest) return fail(451);
 		showDialog($stage.dialog.community);
 	});
-	$stage.dialog.commFriendAdd.on('click', function(e){
-		var id = prompt(L['friendAddNotice']);
+	$stage.dialog.commFriendAdd.on('click', (e) => {
+		const id = prompt(L['friendAddNotice']);
 		
 		if(!id) return;
 		if(!$data.users[id]) return fail(450);
 		
 		send('friendAdd', { target: id }, true);
 	});
-	$stage.menu.newRoom.on('click', function(e){
-		var $d;
+	$stage.menu.newRoom.on('click', (e) => {
+		let $d;
 		
 		$stage.dialog.quick.hide();
 		
@@ -424,10 +421,9 @@ $(document).ready(function(){
 		showDialog($d = $stage.dialog.room);
 		$d.find(".dialog-title").html(L['newRoom']);
 	});
-	$stage.menu.setRoom.on('click', function(e){
-		var $d;
-		var rule = RULE[MODE[$data.room.mode]];
-		var i, k;
+	$stage.menu.setRoom.on('click', (e) => {
+		let $d;
+		const rule = RULE[MODE[$data.room.mode]];
 		
 		$data.typeRoom = 'setRoom';
 		$("#room-title").val($data.room.title);
@@ -435,61 +431,56 @@ $(document).ready(function(){
 		$("#room-mode").val($data.room.mode).trigger('change');
 		$("#room-round").val($data.room.round);
 		$("#room-time").val($data.room.time / rule.time);
-		for(i in OPTIONS){
-			k = OPTIONS[i].name.toLowerCase();
-			$("#room-" + k).attr('checked', $data.room.opts[k]);
+		for(const i in OPTIONS){
+			const k = OPTIONS[i].name.toLowerCase();
+			$(`#room-${k}`).attr('checked', $data.room.opts[k]);
 		}
 		$data._injpick = $data.room.opts.injpick;
 		showDialog($d = $stage.dialog.room);
 		$d.find(".dialog-title").html(L['setRoom']);
 	});
 	function updateGameOptions(opts, prefix){
-		var i, k;
-		
-		for(i in OPTIONS){
-			k = OPTIONS[i].name.toLowerCase();
-			if(opts.indexOf(i) == -1) $("#" + prefix + "-" + k + "-panel").hide();
-			else $("#" + prefix + "-" + k + "-panel").show();
+		for(const i in OPTIONS){
+			const k = OPTIONS[i].name.toLowerCase();
+			if(opts.indexOf(i) == -1) $(`#${prefix}-${k}-panel`).hide();
+			else $(`#${prefix}-${k}-panel`).show();
 		}
 	}
 	function getGameOptions(prefix){
-		var i, name, opts = {};
+		const opts = {};
 		
-		for(i in OPTIONS){
-			name = OPTIONS[i].name.toLowerCase();
+		for(const i in OPTIONS){
+			const name = OPTIONS[i].name.toLowerCase();
 			
-			if($("#" + prefix + "-" + name).is(':checked')) opts[name] = true;
+			if($(`#${prefix}-${name}`).is(':checked')) opts[name] = true;
 		}
 		return opts;
 	}
 	function isRoomMatched(room, mode, opts, all){
-		var i;
-		
 		if(!all){
 			if(room.gaming) return false;
 			if(room.password) return false;
 			if(room.players.length >= room.limit) return false;
 		}
 		if(room.mode != mode) return false;
-		for(i in opts) if(!room.opts[i]) return false;
+		for(const i in opts) if(!room.opts[i]) return false;
 		return true;
 	}
-	$("#quick-mode, #QuickDiag .game-option").on('change', function(e){
-		var val = $("#quick-mode").val();
-		var ct = 0;
-		var i, opts;
+	$("#quick-mode, #QuickDiag .game-option").on('change', (e) => {
+		const val = $("#quick-mode").val();
+		let ct = 0;
 		
 		if(e.currentTarget.id == "quick-mode"){
 			$("#QuickDiag .game-option").prop('checked', false);
 		}
-		opts = getGameOptions('quick');
+		const opts = getGameOptions('quick');
 		updateGameOptions(RULE[MODE[val]].opts, 'quick');
-		for(i in $data.rooms){
+		for(const i in $data.rooms){
 			if(isRoomMatched($data.rooms[i], val, opts, true)) ct++;
 		}
-		$("#quick-status").html(L['quickStatus'] + " " + ct);
+		$("#quick-status").html(`${L['quickStatus']} ${ct}`);
 	});
-	$stage.menu.quickRoom.on('click', function(e){
+	$stage.menu.quickRoom.on('click', (e) => {
 		$stage.dialog.room.hide();
 		showDialog($stage.dialog.quick);
 		if($stage.dialog.quick.is(':visible')){
@@ -499,9 +490,9 @@ $(document).ready(function(){
 			$stage.dialog.quickOK.removeClass("searching").html(L['OK']);
 		}
 	});
-	$stage.dialog.quickOK.on('click', function(e){
-		var mode = $("#quick-mode").val();
-		var opts = getGameOptions('quick');
+	$stage.dialog.quickOK.on('click', (e) => {
+		const mode = $("#quick-mode").val();
+		const opts = getGameOptions('quick');
 		
 		if(getOnly() != "for-lobby") return;
 		if($stage.dialog.quickOK.hasClass("searching")){
@@ -511,31 +502,31 @@ $(document).ready(function(){
 			return;
 		}
 		$("#QuickDiag>.dialog-body").find("*").prop('disabled', true);
-		$stage.dialog.quickOK.addClass("searching").html("<i class='fa fa-spinner fa-spin'></i> " + L['NO']).prop('disabled', false);
+		$stage.dialog.quickOK.addClass("searching").html(`<i class='fa fa-spinner fa-spin'></i> ${L['NO']}`).prop('disabled', false);
 		$data._quickn = 0;
 		$data._quickT = addInterval(quickTick, 1000);
 		function quickTick(){
-			var i, arr = [];
+			const arr = [];
 			
 			if(!$stage.dialog.quick.is(':visible')){
 				clearTimeout($data._quickT);
 				return;
 			}
-			$("#quick-queue").html(L['quickQueue'] + " " + prettyTime($data._quickn++ * 1000));
-			for(i in $data.rooms){
+			$("#quick-queue").html(`${L['quickQueue']} ${prettyTime($data._quickn++ * 1000)}`);
+			for(const i in $data.rooms){
 				if(isRoomMatched($data.rooms[i], mode, opts)) arr.push(i);
 			}
 			if(arr.length){
-				i = arr[Math.floor(Math.random() * arr.length)];
+				const i = arr[Math.floor(Math.random() * arr.length)];
 				$data._preQuick = true;
-				$("#room-" + i).trigger('click');
+				$(`#room-${i}`).trigger('click');
 			}
 		}
 	});
-	$("#room-mode").on('change', function(e){
-		var v = $("#room-mode").val();
-		var rule = RULE[MODE[v]];
-		$("#game-mode-expl").html(L['modex' + v]);
+	$("#room-mode").on('change', (e) => {
+		const v = $("#room-mode").val();
+		const rule = RULE[MODE[v]];
+		$("#game-mode-expl").html(L[`modex${v}`]);
 
 		updateGameOptions(rule.opts, 'room');
 		
@@ -543,12 +534,12 @@ $(document).ready(function(){
 		if(rule.opts.indexOf("ijp") != -1) $("#room-injpick-panel").show();
 		else $("#room-injpick-panel").hide();
 		if(rule.rule == "Typing") $("#room-round").val(3);
-		$("#room-time").children("option").each(function(i, o){
+		$("#room-time").children("option").each((i, o) => {
 			$(o).html(Number($(o).val()) * rule.time + L['SECOND']);
 		});
 	}).trigger('change');
-	$stage.menu.spectate.on('click', function(e){
-		var mode = $stage.menu.spectate.hasClass("toggled");
+	$stage.menu.spectate.on('click', (e) => {
+		const mode = $stage.menu.spectate.hasClass("toggled");
 		
 		if(mode){
 			send('form', { mode: "J" });
@@ -558,8 +549,8 @@ $(document).ready(function(){
 			$stage.menu.spectate.addClass("toggled");
 		}
 	});
-	$stage.menu.shop.on('click', function(e){
-		if($data._shop = !$data._shop){
+	$stage.menu.shop.on('click', (e) => {
+		if(($data._shop = !$data._shop)){
 			loadShop();
 			$stage.menu.shop.addClass("toggled");
 		}else{
@@ -567,26 +558,26 @@ $(document).ready(function(){
 		}
 		updateUI();
 	});
-	$(".shop-type").on('click', function(e){
-		var $target = $(e.currentTarget);
-		var type = $target.attr('id').slice(10);
+	$(".shop-type").on('click', (e) => {
+		const $target = $(e.currentTarget);
+		const type = $target.attr('id').slice(10);
 		
 		$(".shop-type.selected").removeClass("selected");
 		$target.addClass("selected");
 		
 		filterShop(type == 'all' || $target.attr('value'));
 	});
-	$stage.menu.dict.on('click', function(e){
+	$stage.menu.dict.on('click', (e) => {
 		showDialog($stage.dialog.dict);
 	});
-	$stage.menu.wordPlus.on('click', function(e){
+	$stage.menu.wordPlus.on('click', (e) => {
 		showDialog($stage.dialog.wordPlus);
 	});
-	$stage.menu.invite.on('click', function(e){
+	$stage.menu.invite.on('click', (e) => {
 		showDialog($stage.dialog.invite);
 		updateUserList(true);
 	});
-	$stage.menu.practice.on('click', function(e){
+	$stage.menu.practice.on('click', (e) => {
 		if(RULE[MODE[$data.room.mode]].ai){
 			$("#PracticeDiag .dialog-title").html(L['practice']);
 			$("#ai-team").val(0).prop('disabled', true);
@@ -595,20 +586,20 @@ $(document).ready(function(){
 			send('practice', { level: -1 });
 		}
 	});
-	$stage.menu.ready.on('click', function(e){
+	$stage.menu.ready.on('click', (e) => {
 		send('ready');
 	});
-	$stage.menu.start.on('click', function(e){
+	$stage.menu.start.on('click', (e) => {
 		send('start');
 	});
-	$stage.menu.exit.on('click', function(e){
+	$stage.menu.exit.on('click', (e) => {
 		if($data.room.gaming){
 			if(!confirm(L['sureExit'])) return;
 			clearGame();
 		}
 		send('leave');
 	});
-	$stage.menu.replay.on('click', function(e){
+	$stage.menu.replay.on('click', (e) => {
 		if($data._replay){
 			replayStop();
 		}
@@ -618,37 +609,37 @@ $(document).ready(function(){
 			$("#replay-file").trigger('change');
 		}
 	});
-	$stage.menu.leaderboard.on('click', function(e){
+	$stage.menu.leaderboard.on('click', (e) => {
 		$data._lbpage = 0;
 		if($stage.dialog.leaderboard.is(":visible")){
 			$stage.dialog.leaderboard.hide();
-		}else $.get("/ranking", function(res){
+		}else $.get("/ranking", (res) => {
 			drawLeaderboard(res);
 			showDialog($stage.dialog.leaderboard);
 		});
 	});
-	$stage.dialog.lbPrev.on('click', function(e){
+	$stage.dialog.lbPrev.on('click', (e) => {
 		$(e.currentTarget).attr('disabled', true);
-		$.get("/ranking?p=" + ($data._lbpage - 1), function(res){
+		$.get(`/ranking?p=${$data._lbpage - 1}`, (res) => {
 			drawLeaderboard(res);
 		});
 	});
-	$stage.dialog.lbMe.on('click', function(e){
+	$stage.dialog.lbMe.on('click', (e) => {
 		$(e.currentTarget).attr('disabled', true);
-		$.get("/ranking?id=" + $data.id, function(res){
+		$.get(`/ranking?id=${$data.id}`, (res) => {
 			drawLeaderboard(res);
 		});
 	});
-	$stage.dialog.lbNext.on('click', function(e){
+	$stage.dialog.lbNext.on('click', (e) => {
 		$(e.currentTarget).attr('disabled', true);
-		$.get("/ranking?p=" + ($data._lbpage + 1), function(res){
+		$.get(`/ranking?p=${$data._lbpage + 1}`, (res) => {
 			drawLeaderboard(res);
 		});
 	});
-	$stage.dialog.settingServer.on('click', function(e){
+	$stage.dialog.settingServer.on('click', (e) => {
 		location.href = "/";
 	});
-	$stage.dialog.settingOK.on('click', function(e){
+	$stage.dialog.settingOK.on('click', (e) => {
 		applyOptions({
 			bv: $("#bgm-volume").val(),
 			ev: $("#effect-volume").val(),
@@ -664,29 +655,29 @@ $(document).ready(function(){
 		$.cookie('kks', JSON.stringify($data.opts), { path: '/' });
 		$stage.dialog.setting.hide();
 	});
-	$stage.dialog.profileLevel.on('click', function(e){
+	$stage.dialog.profileLevel.on('click', (e) => {
 		$("#PracticeDiag .dialog-title").html(L['robot']);
 		$("#ai-team").prop('disabled', false);
 		showDialog($stage.dialog.practice);
 	});
-	$stage.dialog.practiceOK.on('click', function(e){
-		var level = $("#practice-level").val();
-		var team = $("#ai-team").val();
+	$stage.dialog.practiceOK.on('click', (e) => {
+		const level = $("#practice-level").val();
+		const team = $("#ai-team").val();
 		
 		$stage.dialog.practice.hide();
 		if($("#PracticeDiag .dialog-title").html() == L['robot']){
-			send('setAI', { target: $data._profiled, level: level, team: team });
+			send('setAI', { target: $data._profiled, level, team });
 		}else{
-			send('practice', { level: level });
+			send('practice', { level });
 		}
 	});
-	$stage.dialog.roomOK.on('click', function(e){
-		var i, k, opts = {
+	$stage.dialog.roomOK.on('click', (e) => {
+		const opts = {
 			injpick: $data._injpick
 		};
-		for(i in OPTIONS){
-			k = OPTIONS[i].name.toLowerCase();
-			opts[k] = $("#room-" + k).is(':checked');
+		for(const i in OPTIONS){
+			const k = OPTIONS[i].name.toLowerCase();
+			opts[k] = $(`#room-${k}`).is(':checked');
 		}
 		send($data.typeRoom, {
 			title: $("#room-title").val().trim() || $("#room-title").attr('placeholder').trim(),
@@ -695,11 +686,11 @@ $(document).ready(function(){
 			mode: $("#room-mode").val(),
 			round: $("#room-round").val(),
 			time: $("#room-time").val(),
-			opts: opts,
+			opts,
 		});
 		$stage.dialog.room.hide();
 	});
-	$stage.dialog.resultOK.on('click', function(e){
+	$stage.dialog.resultOK.on('click', (e) => {
 		if($data._resultPage == 1 && $data._resultRank){
 			drawRanking($data._resultRank[$data.id]);
 			return;
@@ -717,56 +708,53 @@ $(document).ready(function(){
 		forkChat();
 		updateUI();
 	});
-	$stage.dialog.resultSave.on('click', function(e){
-		var date = new Date($rec.time);
-		var blob = new Blob([ JSON.stringify($rec) ], { type: "text/plain" });
-		var url = URL.createObjectURL(blob);
-		var fileName = "KKuTu" + (
-			date.getFullYear() + "-" + (date.getMonth() + 1) + "-" + date.getDate() + " "
-			+ date.getHours() + "-" + date.getMinutes() + "-" + date.getSeconds()
-		) + ".kkt";
-		var $a = $("<a>").attr({
+	$stage.dialog.resultSave.on('click', (e) => {
+		const date = new Date($rec.time);
+		const blob = new Blob([ JSON.stringify($rec) ], { type: "text/plain" });
+		const url = URL.createObjectURL(blob);
+		const fileName = `KKuTu${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()} ${date.getHours()}-${date.getMinutes()}-${date.getSeconds()}.kkt`;
+		const $a = $("<a>").attr({
 			'download': fileName,
 			'href': url
-		}).on('click', function(e){
+		}).on('click', (e) => {
 			$a.remove();
 		});
 		$("#Jungle").append($a);
 		$a[0].click();
 	});
-	$stage.dialog.dictInjeong.on('click', function(e){
-		var $target = $(e.currentTarget);
+	$stage.dialog.dictInjeong.on('click', (e) => {
+		const $target = $(e.currentTarget);
 		
 		if($target.is(':disabled')) return;
 		if(!$("#dict-theme").val()) return;
 		$target.prop('disabled', true);
 		$("#dict-output").html(L['searching']);
-		$.get("/injeong/" + $("#dict-input").val() + "?theme=" + $("#dict-theme").val(), function(res){
-			addTimeout(function(){
+		$.get(`/injeong/${$("#dict-input").val()}?theme=${$("#dict-theme").val()}`, (res) => {
+			addTimeout(() => {
 				$target.prop('disabled', false);
 			}, 2000);
-			if(res.error) return $("#dict-output").html(res.error + ": " + L['wpFail_' + res.error]);
+			if(res.error) return $("#dict-output").html(`${res.error}: ${L[`wpFail_${res.error}`]}`);
 			
-			$("#dict-output").html(L['wpSuccess'] + "(" + res.message + ")");
+			$("#dict-output").html(`${L['wpSuccess']}(${res.message})`);
 		});
 	});
-	$stage.dialog.dictSearch.on('click', function(e){
-		var $target = $(e.currentTarget);
+	$stage.dialog.dictSearch.on('click', (e) => {
+		const $target = $(e.currentTarget);
 		
 		if($target.is(':disabled')) return;
 		$target.prop('disabled', true);
 		$("#dict-output").html(L['searching']);
-		tryDict($("#dict-input").val(), function(res){
-			addTimeout(function(){
+		tryDict($("#dict-input").val(), (res) => {
+			addTimeout(() => {
 				$target.prop('disabled', false);
 			}, 500);
-			if(res.error) return $("#dict-output").html(res.error + ": " + L['wpFail_' + res.error]);
+			if(res.error) return $("#dict-output").html(`${res.error}: ${L[`wpFail_${res.error}`]}`);
 			
 			$("#dict-output").html(processWord(res.word, res.mean, res.theme, res.type.split(',')));
 		});
 	}).hotkey($("#dict-input"), 13);
-	$stage.dialog.wordPlusOK.on('click', function(e){
-		var t;
+	$stage.dialog.wordPlusOK.on('click', (e) => {
+		let t;
 		if($stage.dialog.wordPlusOK.hasClass("searching")) return;
 		if(!(t = $("#wp-input").val())) return;
 		t = t.replace(/[^a-z가-힣]/g, "");
@@ -776,47 +764,47 @@ $(document).ready(function(){
 		$(e.currentTarget).addClass("searching").html("<i class='fa fa-spin fa-spinner'></i>");
 		send('wp', { value: t });
 	}).hotkey($("#wp-input"), 13);
-	$stage.dialog.inviteRobot.on('click', function(e){
+	$stage.dialog.inviteRobot.on('click', (e) => {
 		requestInvite("AI");
 	});
-	$stage.box.me.on('click', function(e){
+	$stage.box.me.on('click', (e) => {
 		requestProfile($data.id);
 	});
-	$stage.dialog.roomInfoJoin.on('click', function(e){
+	$stage.dialog.roomInfoJoin.on('click', (e) => {
 		$stage.dialog.roomInfo.hide();
 		tryJoin($data._roominfo);
 	});
-	$stage.dialog.profileHandover.on('click', function(e){
+	$stage.dialog.profileHandover.on('click', (e) => {
 		if(!confirm(L['sureHandover'])) return;
 		send('handover', { target: $data._profiled });
 	});
-	$stage.dialog.profileKick.on('click', function(e){
-		send('kick', { robot: $data.robots.hasOwnProperty($data._profiled), target: $data._profiled });
+	$stage.dialog.profileKick.on('click', (e) => {
+		send('kick', { robot: hasOwn($data.robots, $data._profiled), target: $data._profiled });
 	});
-	$stage.dialog.profileShut.on('click', function(e){
-		var o = $data.users[$data._profiled];
+	$stage.dialog.profileShut.on('click', (e) => {
+		const o = $data.users[$data._profiled];
 		
 		if(!o) return;
 		toggleShutBlock(o.profile.title || o.profile.name);
 	});
-	$stage.dialog.profileWhisper.on('click', function(e){
-		var o = $data.users[$data._profiled];
+	$stage.dialog.profileWhisper.on('click', (e) => {
+		const o = $data.users[$data._profiled];
 		
-		$stage.talk.val("/e " + (o.profile.title || o.profile.name).replace(/\s/g, "") + " ").focus();
+		$stage.talk.val(`/e ${(o.profile.title || o.profile.name).replace(/\s/g, "")} `).focus();
 	});
-	$stage.dialog.profileDress.on('click', function(e){
+	$stage.dialog.profileDress.on('click', (e) => {
 		// alert(L['error_555']);
 		if($data.guest) return fail(421);
 		if($data._gaming) return fail(438);
 		$data._enhance = (($data.users[$data.id] || {}).data || {}).enhance || $data._enhance || {};
-		if(showDialog($stage.dialog.dress)) $.get("/box", function(res){
+		if(showDialog($stage.dialog.dress)) $.get("/box", (res) => {
 			if(res.error) return fail(res.error);
 			
 			$data.box = res;
 			drawMyDress();
 		});
 	});
-	$stage.dialog.dressOK.on('click', function(e){
+	$stage.dialog.dressOK.on('click', (e) => {
 		const data = {};
 		
 		$(e.currentTarget).attr('disabled', true);
@@ -831,7 +819,7 @@ $(document).ready(function(){
 			$stage.dialog.dress.hide();
 			return;
 		}
-		if(confirm($data.NICKNAME_LIMIT.TERM > 0 ? L.confirmNickChangeLimit.replace("{V1}", $data.NICKNAME_LIMIT.TERM) : L.confirmNickChange)) $.post("/profile", data, function(res){
+		if(confirm($data.NICKNAME_LIMIT.TERM > 0 ? L.confirmNickChangeLimit.replace("{V1}", $data.NICKNAME_LIMIT.TERM) : L.confirmNickChange)) $.post("/profile", data, (res) => {
 			if(res.error) return fail(res.error);
 			const message = [];
 			if(data.nickname){
@@ -846,35 +834,32 @@ $(document).ready(function(){
 		$stage.dialog.dressOK.attr("disabled", false);
 		$stage.dialog.dress.hide();
 	});
-	$("#DressDiag .dress-type").on('click', function(e){
-		var $target = $(e.currentTarget);
-		var type = $target.attr('id').slice(11);
+	$("#DressDiag .dress-type").on('click', (e) => {
+		const $target = $(e.currentTarget);
+		const type = $target.attr('id').slice(11);
 		
 		$(".dress-type.selected").removeClass("selected");
 		$target.addClass("selected");
 		
 		drawMyGoods(type == 'all' || $target.attr('value'));
 	});
-	$("#dress-enhance").on('click', function(e){
+	$("#dress-enhance").on('click', (e) => {
 		if($data._gaming) return fail(438);
 		$data._enhance = (($data.users[$data.id] || {}).data || {}).enhance || $data._enhance || {};
 		if(showDialog($stage.dialog.enhance, true)) drawEnhanceGoods();
 	});
-	$stage.dialog.enhanceClose.on('click', function(e){
+	$stage.dialog.enhanceClose.on('click', (e) => {
 		$stage.dialog.enhance.hide();
 	});
-	$stage.dialog.enhanceDo.on('click', function(e){
-		var $target = $(e.currentTarget);
-		var id = $data._enhTarget;
+	$stage.dialog.enhanceDo.on('click', (e) => {
+		const $target = $(e.currentTarget);
+		const id = $data._enhTarget;
 		
 		if(!id) return alert(L['enhanceNeedSelect']);
 		if($target.is(':disabled')) return;
 		if(!confirm(L['enhanceConfirm'])) return;
 		$target.attr('disabled', true);
-		$.post('/enhance/' + id, function(res){
-			var opt;
-			var txt;
-			
+		$.post(`/enhance/${id}`, (res) => {
 			$target.attr('disabled', false);
 			if(res.error) return fail(res.error);
 			$data.box = res.box;
@@ -890,10 +875,10 @@ $(document).ready(function(){
 			drawEnhanceGoods();
 			updateUI(false);
 			if(res.success){
-				opt = L['OPTS_' + res.option] || res.option;
-				txt = (res.optionType == 'g')
-					? ("+" + (Number(res.total) * 100).toFixed(2) + "%p")
-					: ("+" + Number(res.total).toFixed(2));
+				const opt = L[`OPTS_${res.option}`] || res.option;
+				const txt = (res.optionType == 'g')
+					? (`+${(Number(res.total) * 100).toFixed(2)}%p`)
+					: (`+${Number(res.total).toFixed(2)}`);
 				alert(
 					L['enhanceSuccess']
 						.replace('{V1}', iName(id))
@@ -905,32 +890,29 @@ $(document).ready(function(){
 			}
 		});
 	});
-	$("#dress-cf").on('click', function(e){
+	$("#dress-cf").on('click', (e) => {
 		if($data._gaming) return fail(438);
 		if(showDialog($stage.dialog.charFactory)) drawCharFactory();
 	});
-	$stage.dialog.cfCompose.on('click', function(e){
+	$stage.dialog.cfCompose.on('click', (e) => {
 		if(!$stage.dialog.cfCompose.hasClass("cf-composable")) return fail(436);
 		if(!confirm(L['cfSureCompose'])) return;
 		
-		$.post("/cf", { tray: $data._tray.join('|') }, function(res){
-			var i;
-			
+		$.post("/cf", { tray: $data._tray.join('|') }, (res) => {
 			if(res.error) return fail(res.error);
 			send('refresh');
 			alert(L['cfComposed']);
 			$data.users[$data.id].money = res.money;
 			$data.box = res.box;
-			for(i in res.gain) queueObtain(res.gain[i]);
+			for(const i in res.gain) queueObtain(res.gain[i]);
 			
 			drawMyDress($data._avGroup);
 			updateMe();
 			drawCharFactory();
 		});
 	});
-	$("#room-injeong-pick").on('click', function(e){
-		var rule = RULE[MODE[$("#room-mode").val()]];
-		var i;
+	$("#room-injeong-pick").on('click', (e) => {
+		const rule = RULE[MODE[$("#room-mode").val()]];
 		
 		$("#injpick-list>div").hide();
 		if(rule.lang == "ko"){
@@ -941,43 +923,43 @@ $(document).ready(function(){
 			$("#en-pick-list").show();
 		}
 		$stage.dialog.injPickNo.trigger('click');
-		for(i in $data._injpick){
+		for(const i in $data._injpick){
 			$($data._ijkey + $data._injpick[i]).prop('checked', true);
 		}
 		showDialog($stage.dialog.injPick);
 	});
-	$stage.dialog.injPickAll.on('click', function(e){
+	$stage.dialog.injPickAll.on('click', (e) => {
 		$("#injpick-list input").prop('checked', true);
 	});
-	$stage.dialog.injPickNo.on('click', function(e){
+	$stage.dialog.injPickNo.on('click', (e) => {
 		$("#injpick-list input").prop('checked', false);
 	});
-	$stage.dialog.injPickOK.on('click', function(e){
-		var $target = $($data._ijkey + "list");
-		var list = [];
+	$stage.dialog.injPickOK.on('click', (e) => {
+		const $target = $(`${$data._ijkey}list`);
+		const list = [];
 		
-		$data._injpick = $target.find("input").each(function(i, o){
-			var $o = $(o);
-			var id = $o.attr('id').slice(8);
+		$data._injpick = $target.find("input").each((i, o) => {
+			const $o = $(o);
+			const id = $o.attr('id').slice(8);
 			
 			if($o.is(':checked')) list.push(id);
 		});
 		$data._injpick = list;
 		$stage.dialog.injPick.hide();
 	});
-	$stage.dialog.kickVoteY.on('click', function(e){
+	$stage.dialog.kickVoteY.on('click', (e) => {
 		send('kickVote', { agree: true });
 		clearTimeout($data._kickTimer);
 		$stage.dialog.kickVote.hide();
 	});
-	$stage.dialog.kickVoteN.on('click', function(e){
+	$stage.dialog.kickVoteN.on('click', (e) => {
 		send('kickVote', { agree: false });
 		clearTimeout($data._kickTimer);
 		$stage.dialog.kickVote.hide();
 	});
-	$stage.dialog.purchaseOK.on('click', function(e){
-		$.post("/buy/" + $data._sgood, function(res){
-			var my = $data.users[$data.id];
+	$stage.dialog.purchaseOK.on('click', (e) => {
+		$.post(`/buy/${$data._sgood}`, (res) => {
+			const my = $data.users[$data.id];
 			
 			if(res.error) return fail(res.error);
 			alert(L['purchased']);
@@ -987,16 +969,16 @@ $(document).ready(function(){
 		});
 		$stage.dialog.purchase.hide();
 	});
-	$stage.dialog.purchaseNO.on('click', function(e){
+	$stage.dialog.purchaseNO.on('click', (e) => {
 		$stage.dialog.purchase.hide();
 	});
-	$stage.dialog.obtainOK.on('click', function(e){
-		var obj = $data._obtain.shift();
+	$stage.dialog.obtainOK.on('click', (e) => {
+		const obj = $data._obtain.shift();
 		
 		if(obj) drawObtain(obj);
 		else $stage.dialog.obtain.hide();
 	});
-	for(i=0; i<5; i++) $("#team-" + i).on('click', onTeam);
+	for(let i=0; i<5; i++) $(`#team-${i}`).on('click', onTeam);
 	function onTeam(e){
 		if($(".team-selector").hasClass("team-unable")) return;
 		
@@ -1006,33 +988,30 @@ $(document).ready(function(){
 	function initReplayDialog(){
 		$stage.dialog.replayView.attr('disabled', true);
 	}
-	$("#replay-file").on('change', function(e){
-		var file = e.target.files[0];
-		var reader = new FileReader();
-		var $date = $("#replay-date").html("-");
-		var $version = $("#replay-version").html("-");
-		var $players = $("#replay-players").html("-");
+	$("#replay-file").on('change', (e) => {
+		const file = e.target.files[0];
+		const reader = new FileReader();
+		const $date = $("#replay-date").html("-");
+		const $version = $("#replay-version").html("-");
+		const $players = $("#replay-players").html("-");
 	
 		$rec = false;
 		$stage.dialog.replayView.attr('disabled', true);
 		if(!file) return;
 		reader.readAsText(file);
 		reader.onload = function(e){
-			var i, data;
-			
 			try{
-				data = JSON.parse(e.target.result);
+				const data = JSON.parse(e.target.result);
 				$date.html((new Date(data.time)).toLocaleString());
 				$version.html(data.version);
 				$players.empty();
-				for(i in data.players){
-					var u = data.players[i];
-					var $p;
-					
-					$players.append($p = $("<div>").addClass("replay-player-bar ellipse")
+				for(const i in data.players){
+					const u = data.players[i];
+					const $p = $("<div>").addClass("replay-player-bar ellipse")
 						.text(u.title)
-						.prepend(getLevelImage(u.data.score).addClass("users-level"))
-					);
+						.prepend(getLevelImage(u.data.score).addClass("users-level"));
+					
+					$players.append($p);
 					if(u.id == data.me) $p.css('font-weight', "bold");
 				}
 				$rec = data;
@@ -1043,19 +1022,18 @@ $(document).ready(function(){
 			}
 		};
 	});
-	$stage.dialog.replayView.on('click', function(e){
+	$stage.dialog.replayView.on('click', (e) => {
 		replayReady();
 	});
 	
 // 스팸
-	addInterval(function(){
+	addInterval(() => {
 		if(spamCount > 0) spamCount = 0;
 		else if(spamWarning > 0) spamWarning -= 0.03;
 	}, 1000);
 
 // 웹소켓 연결
 	function connect(){
-		var openState = (_WebSocket && typeof _WebSocket.OPEN !== 'undefined') ? _WebSocket.OPEN : 1;
 		ws = new _WebSocket($data.URL);
 		ws.onopen = function(e){
 			loading();
@@ -1080,12 +1058,12 @@ $(document).ready(function(){
 			onMessage(JSON.parse(e.data), ws);
 		};
 		ws.onclose = function(e){
-			var ct = L['closed'] + " (#" + e.code + ")";
+			const ct = `${L['closed']} (#${e.code})`;
 			
 			if(rws) rws.close();
 			stopAllSounds();
 			alert(ct);
-			$.get("/kkutu_notice.html", function(res){
+			$.get("/kkutu_notice.html", (res) => {
 				loading(res);
 			});
 		};

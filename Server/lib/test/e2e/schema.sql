@@ -281,4 +281,12 @@ INSERT INTO kkutu_shop (_id, cost, hit, term, "group", "updatedAt", options) VAL
 	('test_hat', 100, 0, 0, 'Mhead', 1474817198996, '{ "gEXP": 0.1 }');
 
 INSERT INTO kkutu_shop_desc (_id, "name_ko_KR", "desc_ko_KR", "name_en_US", "desc_en_US") VALUES
+	('b3_do', 'b3_do 이름', 'b3_do 설명', 'b3_do name', 'b3_do description'),
+	('b3_hwa', 'b3_hwa 이름', 'b3_hwa 설명', 'b3_hwa name', 'b3_hwa description'),
+	('b3_pok', 'b3_pok 이름', 'b3_pok 설명', 'b3_pok name', 'b3_pok description'),
+	('b2_fire', 'b2_fire 이름', 'b2_fire 설명', 'b2_fire name', 'b2_fire description'),
+	('b2_metal', 'b2_metal 이름', 'b2_metal 설명', 'b2_metal name', 'b2_metal description'),
+	('boxB3', 'boxB3 이름', 'boxB3 설명', 'boxB3 name', 'boxB3 description'),
+	('dictPage', 'dictPage 이름', 'dictPage 설명', 'dictPage name', 'dictPage description'),
+	('$WPC', '$WPC 이름', '$WPC 설명', '$WPC name', '$WPC description'),
 	('test_hat', '시험 모자', '시험용 모자입니다.', 'Test hat', 'A hat for tests.');

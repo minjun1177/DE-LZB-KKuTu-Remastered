@@ -1,5 +1,5 @@
 // 여러 규칙의 특수규칙(머, 한영타, 닉네임, 깐깐한 비사전) 테스트
-// 실행: cd Server/lib && node --test test/
+// 실행: cd Server/lib && npm test
 import test from 'node:test';
 import assert from 'node:assert';
 import * as Const from '../const.js';

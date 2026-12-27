@@ -17,8 +17,6 @@
  */
 
 $lib.Sock.roundReady = function(data, spec){
-	var turn = data.seq ? data.seq.indexOf($data.id) : -1;
-	
 	clearBoard();
 	$data._relay = true;
 	$(".jjoriping,.rounds,.game-body").addClass("cw");
@@ -36,16 +34,15 @@ $lib.Sock.roundReady = function(data, spec){
 	clearInterval($data._tTime);
 };
 $lib.Sock.turnEnd = function(id, data){
-	var $sc = $("<div>").addClass("deltaScore").html("+" + data.score);
-	var $uc = $("#game-user-" + id);
-	var key;
-	var i, j, l;
+	const $sc = $("<div>").addClass("deltaScore").html(`+${data.score}`);
+	const $uc = $(`#game-user-${id}`);
+	
 	
 	if(data.score){
-		key = data.value;
-		l = key.length;
+		const key = data.value;
+		const l = key.length;
 		$data._maps.push(key);
-		for(i=0; i<l; i++){
+		for(let i=0; i<l; i++){
 			$data._board = $data._board.replace(key.charAt(i), "　");
 		}
 		if(id == $data.id){
@@ -64,31 +61,29 @@ $lib.Sock.turnEnd = function(id, data){
 	}
 };
 $lib.Sock.drawMaps = function(){
-	var i;
-	
 	$stage.game.bb.empty();
-	$data._maps.sort(function(a, b){ return b.length - a.length; }).forEach(function(item){
+	$data._maps.sort((a, b) => b.length - a.length).forEach((item) => {
 		$stage.game.bb.append($word(item));
 	});
 	function $word(text){
-		var $R = $("<div>").addClass("bb-word");
-		var i, len = text.length;
-		var $c;
+		const $R = $("<div>").addClass("bb-word");
+		const len = text.length;
 		
-		for(i=0; i<len; i++){
-			$R.append($c = $("<div>").addClass("bb-char").html(text.charAt(i)));
+		for(let i=0; i<len; i++){
+			$R.append($("<div>").addClass("bb-char").html(text.charAt(i)));
 			// if(text.charAt(i) != "？") $c.css('color', "#EEEEEE");
 		}
 		return $R;
 	}
 };
 $lib.Sock.drawDisplay = function(){
-	var $a = $("<div>").css('height', "100%"), $c;
-	var va = $data._board.split("");
-	var size = ($data._lang == "ko") ? "12.5%" : "10%";
+	const $a = $("<div>").css('height', "100%");
+	let $c;
+	const va = $data._board.split("");
+	const size = ($data._lang == "ko") ? "12.5%" : "10%";
 	
-	va.forEach(function(item, index){
-		$a.append($c = $("<div>").addClass("sock-char sock-" + item).css({ width: size, height: size }).html(item));
+	va.forEach((item, index) => {
+		$a.append($c = $("<div>").addClass(`sock-char sock-${item}`).css({ width: size, height: size }).html(item));
 		if($data._va[index] && $data._va[index] != item){
 			$c.html($data._va[index]).addClass("sock-picked").animate({ 'opacity': 0 }, 500);
 		}
@@ -98,8 +93,6 @@ $lib.Sock.drawDisplay = function(){
 	$lib.Sock.drawMaps();
 };
 $lib.Sock.turnStart = function(data, spec){
-	var i, j;
-	
 	clearInterval($data._tTime);
 	$data._tTime = addInterval(turnGoing, TICK);
 	playBGM('jaqwi');

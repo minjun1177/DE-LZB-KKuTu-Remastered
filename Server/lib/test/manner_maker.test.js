@@ -1,4 +1,4 @@
-// Run: cd Server/lib && node --test test/
+// Run: cd Server/lib && npm test
 import test from 'node:test';
 import assert from 'node:assert';
 import { buildRows, columnsOf } from '../sub/manner_maker.js';

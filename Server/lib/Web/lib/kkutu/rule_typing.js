@@ -16,10 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-﻿$lib.Typing.roundReady = function(data){
-	var i, len = $data.room.game.title.length;
-	var $l;
-	
+$lib.Typing.roundReady = function(data){
 	$data._chatter = mobile ? $stage.game.hereText : $stage.talk;
 	clearBoard();
 	$data._round = data.round;
@@ -30,7 +27,7 @@
 	drawList();
 	drawRound(data.round);
 	playSound('round_start');
-	recordEvent('roundReady', { data: data });
+	recordEvent('roundReady', { data });
 };
 function onSpace(e){
 	if(e.keyCode == 32){
@@ -39,15 +36,15 @@ function onSpace(e){
 	}
 }
 function drawList(){
-	var wl = $data._list.slice($data.chain);
-	var lv = $data.room.opts.proverb ? 1 : 5;
-	var pts = "";
-	var w0l = wl[0].length;
+	const wl = $data._list.slice($data.chain);
+	const lv = $data.room.opts.proverb ? 1 : 5;
+	let pts = "";
+	const w0l = wl[0].length;
 	
 	if(w0l >= 20) pts = "18px";
 	if(w0l >= 50) pts = "15px";
 	$stage.game.display.css('font-size', pts);
-	wl[0] = "<label style='color: #FFFF44;'>" + wl[0] + "</label>";
+	wl[0] = `<label style='color: #FFFF44;'>${wl[0]}</label>`;
 	$stage.game.display.html(wl.slice(0, lv).join(' '));
 	$stage.game.chain.show().html($data.chain);
 	$(".jjo-turn-time .graph-bar")
@@ -58,11 +55,11 @@ function drawList(){
 $lib.Typing.spaceOn = function(){
 	if($data.room.opts.proverb) return;
 	$data._spaced = true;
-	$("body").on('keydown', "#" + $data._chatter.attr('id'), onSpace);
+	$("body").on('keydown', `#${$data._chatter.attr('id')}`, onSpace);
 };
 $lib.Typing.spaceOff = function(){
 	delete $data._spaced;
-	$("body").off('keydown', "#" + $data._chatter.attr('id'), onSpace);
+	$("body").off('keydown', `#${$data._chatter.attr('id')}`, onSpace);
 };
 $lib.Typing.turnStart = function(data){
 	if(!$data._spectate){
@@ -73,20 +70,19 @@ $lib.Typing.turnStart = function(data){
 	}
 	ws.onmessage = _onMessage;
 	clearInterval($data._tTime);
-	clearTrespasses();
 	$data._tTime = addInterval(turnGoing, TICK);
 	$data._roundTime = data.roundTime;
 	playBGM('jaqwi');
 	recordEvent('turnStart', {
-		data: data
+		data
 	});
 };
 $lib.Typing.turnGoing = $lib.Jaqwi.turnGoing;
 $lib.Typing.turnEnd = function(id, data){
-	var $sc = $("<div>")
+	const $sc = $("<div>")
 		.addClass("deltaScore")
-		.html("+" + data.score);
-	var $uc = $("#game-user-" + id);
+		.html(`+${data.score}`);
+	const $uc = $(`#game-user-${id}`);
 	
 	if(data.error){
 		$data.chain++;
@@ -120,10 +116,8 @@ function restGoing(rest){
 	if(rest > 0) addTimeout(restGoing, 1000, rest - 1);
 }
 function drawSpeed(table){
-	var i;
-	
-	for(i in table){
-		$("#game-user-" + i + " .game-user-score").empty()
-			.append($("<div>").css({ 'float': "none", 'color': "#4444FF", 'text-align': "center" }).html(table[i] + "<label style='font-size: 11px;'>" + L['kpm'] + "</label>"));
+	for(const i in table){
+		$(`#game-user-${i} .game-user-score`).empty()
+			.append($("<div>").css({ 'float': "none", 'color': "#4444FF", 'text-align': "center" }).html(`${table[i]}<label style='font-size: 11px;'>${L['kpm']}</label>`));
 	}
 }

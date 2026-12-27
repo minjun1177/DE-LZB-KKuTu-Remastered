@@ -7,11 +7,11 @@ WORKDIR /app/Server
 
 # Dependency layer (cacheable).
 COPY Server/lib/package.json Server/lib/package-lock.json ./lib/
-RUN cd lib && npm ci --omit=optional --no-audit --no-fund
+RUN cd lib && npm ci --omit=dev --no-audit --no-fund
 
-# Source + client bundle build (views load grunt-generated js not in git)
+# Source + client bundle build (the views load built js that is not in git)
 COPY Server/lib ./lib
-RUN cd lib && npx grunt default pack
+RUN cd lib && npm run build
 
 # The app runs as 'node' but /app is root-owned; pre-create the error log
 # (Game/master.js, Game/slave.js append to /app/KKUTU_ERROR.log) so it is writable.

@@ -16,16 +16,16 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-$(document).ready(function(){
-	$("#list").children().each(function(index, obj){
-		var p = "c" + (index + 1);
+$(document).ready(() => {
+	$("#list").children().each((index, obj) => {
+		const p = `c${index + 1}`;
 		
-		$(obj).attr('id', p).on('click', onMenu).find("li").each(function(_index, _obj){
-			$(_obj).attr('id', p + "p" + (_index + 1)).on('click', onMenu);
+		$(obj).attr('id', p).on('click', onMenu).find("li").each((_index, _obj) => {
+			$(_obj).attr('id', `${p  }p${_index + 1}`).on('click', onMenu);
 		});
 	});
-	$("img").on('click', function(e){
-		var $target = $(e.currentTarget);
+	$("img").on('click', (e) => {
+		const $target = $(e.currentTarget);
 		
 		window.open($target.attr('src'), "", [
 			"resizable=no", "status=no"
@@ -34,15 +34,15 @@ $(document).ready(function(){
 	
 	function onMenu(e){
 		$(".selected").removeClass("selected");
-		var $target = $(e.currentTarget).addClass("selected");
-		var id = $target.attr('id');
-		var title = $target.children("label").html();
-		var $tp = $target.parents("li");
+		const $target = $(e.currentTarget).addClass("selected");
+		const id = $target.attr('id');
+		let title = $target.children("label").html();
+		const $tp = $target.parents("li");
 		
-		if($tp.length) title = $tp.children("label").html() + " > " + title;
+		if($tp.length) title = `${$tp.children("label").html()  } > ${title}`;
 		$("#page-head").html(title);
 		$(".page-body").hide();
-		$("#box-" + id).show();
+		$(`#box-${id}`).show();
 		e.stopPropagation();
 	}
 });

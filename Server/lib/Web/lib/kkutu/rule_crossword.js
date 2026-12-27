@@ -17,7 +17,7 @@
  */
 
 $lib.Crossword.roundReady = function(data, spec){
-	var turn = data.seq ? data.seq.indexOf($data.id) : -1;
+	const turn = data.seq ? data.seq.indexOf($data.id) : -1;
 	
 	clearBoard();
 	$(".jjoriping,.rounds,.game-body").addClass("cw");
@@ -31,13 +31,11 @@ $lib.Crossword.roundReady = function(data, spec){
 	clearInterval($data._tTime);
 };
 $lib.Crossword.turnEnd = function(id, data){
-	var $sc = $("<div>").addClass("deltaScore").html("+" + data.score);
-	var $uc = $("#game-user-" + id);
-	var $cr;
-	var key;
+	const $sc = $("<div>").addClass("deltaScore").html(`+${data.score}`);
+	const $uc = $(`#game-user-${id}`);
 	
 	if(data.score){
-		key = data.pos.join(',');
+		const key = data.pos.join(',');
 		if(id == $data.id){
 			$stage.game.cwcmd.css('opacity', 0);
 			playSound('success');
@@ -49,8 +47,8 @@ $lib.Crossword.turnEnd = function(id, data){
 		$data._bdb[key][5] = id;
 		if(data.pos[0] == $data.selectedRound - 1) $lib.Crossword.drawDisplay();
 		else{
-			$cr = $($stage.game.round.children("label").get(data.pos[0])).addClass("round-effect");
-			addTimeout(function(){ $cr.removeClass("round-effect"); }, 800);
+			const $cr = $($stage.game.round.children("label").get(data.pos[0])).addClass("round-effect");
+			addTimeout(() => { $cr.removeClass("round-effect"); }, 800);
 		}
 		addScore(id, data.score);
 		updateScore(id, getScore(id));
@@ -62,36 +60,35 @@ $lib.Crossword.turnEnd = function(id, data){
 	}
 };
 $lib.Crossword.drawDisplay = function(){
-	var CELL = 100 / 8;
-	var board = $data._boards[$data.selectedRound - 1];
-	var $pane = $stage.game.display.empty();
-	var $bar;
-	var i, j, x, y, vert, len, word, key;
-	var $w = {};
+	const CELL = 100 / 8;
+	const board = $data._boards[$data.selectedRound - 1];
+	const $pane = $stage.game.display.empty();
+	let $bar;
+	const $w = {};
 	
-	for(i in board){
-		x = Number(board[i][0]);
-		y = Number(board[i][1]);
-		vert = board[i][2] == "1";
-		len = Number(board[i][3]);
-		word = board[i][4];
+	for(const i in board){
+		let x = Number(board[i][0]);
+		let y = Number(board[i][1]);
+		const vert = board[i][2] == "1";
+		const len = Number(board[i][3]);
+		const word = board[i][4];
 		$pane.append($bar = $("<div>").addClass("cw-bar")
-			.attr('id', "cw-" + x + "-" + y + "-" + board[i][2])
+			.attr('id', `cw-${x}-${y}-${board[i][2]}`)
 			.css({
-				top: y * CELL + "%", left: x * CELL + "%",
-				width: (vert ? 1 : len) * CELL + "%",
-				height: (vert ? len : 1) * CELL + "%"
+				top: `${y * CELL}%`, left: `${x * CELL}%`,
+				width: `${(vert ? 1 : len) * CELL}%`,
+				height: `${(vert ? len : 1) * CELL}%`
 			})
 		);
 		if(word) $bar.addClass("cw-open");
 		if(board[i][5] == $data.id) $bar.addClass("cw-my-open");
 		else $bar.on('click', $lib.Crossword.onBar).on('mouseleave', $lib.Crossword.onSwap);
-		for(j=0; j<len; j++){
-			key = x + "-" + y;
+		for(let j=0; j<len; j++){
+			const key = `${x}-${y}`;
 			
 			if(word) $w[key] = word.charAt(j);
 			$bar.append($("<div>").addClass("cw-cell")
-				.attr('id', "cwc-" + key)
+				.attr('id', `cwc-${key}`)
 				.html($w[key] || "")
 			);
 			if(vert) y++; else x++;
@@ -102,17 +99,17 @@ $lib.Crossword.onSwap = function(e){
 	$stage.game.display.prepend($(e.currentTarget));
 };
 $lib.Crossword.onRound = function(e){
-	var round = $(e.currentTarget).html().charCodeAt(0) - 9311;
+	const round = $(e.currentTarget).html().charCodeAt(0) - 9311;
 	
 	drawRound($data.selectedRound = round);
 	$(".rounds label").on('click', $lib.Crossword.onRound);
 	$lib.Crossword.drawDisplay();
 };
 $lib.Crossword.onBar = function(e){
-	var $bar = $(e.currentTarget);
-	var pos = $bar.attr('id').slice(3).split('-');
-	var data = $data._means[$data.selectedRound - 1][pos.join(',')];
-	var vert = data.dir == "1";
+	const $bar = $(e.currentTarget);
+	const pos = $bar.attr('id').slice(3).split('-');
+	const data = $data._means[$data.selectedRound - 1][pos.join(',')];
+	const vert = data.dir == "1";
 	
 	$stage.game.cwcmd.css('opacity', 1);
 	$data._sel = [ $data.selectedRound - 1, pos[0], pos[1], pos[2] ];
@@ -121,13 +118,11 @@ $lib.Crossword.onBar = function(e){
 	$(".cw-q-body").html(processWord("★", data.mean, data.theme, data.type.split(',')));
 };
 $lib.Crossword.turnStart = function(data, spec){
-	var i, j;
-	
 	$data._bdb = {};
 	$data._boards = data.boards;
 	$data._means = data.means;
-	for(i in data.boards){
-		for(j in data.boards[i]){
+	for(const i in data.boards){
+		for(const j in data.boards[i]){
 			$data._bdb[[ i, data.boards[i][j][0], data.boards[i][j][1], data.boards[i][j][2] ].join(',')] = data.boards[i][j];
 		}
 	}

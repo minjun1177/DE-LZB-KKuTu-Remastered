@@ -14,13 +14,27 @@ const modernSyntax = {
 	'prefer-template': 'error'
 };
 
+/** Rules for the scripts in Web/lib. test/client.test.js applies them to the joined game client. */
+export const browserConfig = [
+	js.configs.recommended,
+	{
+		languageOptions: {
+			sourceType: 'script',
+			globals: { ...globals.browser, $: 'readonly', jQuery: 'readonly', L: 'writable', global: 'writable' }
+		},
+		rules: modernSyntax
+	}
+];
+
 export default [
-	{ ignores: [ 'Web/public/**', 'node_modules/**' ] },
+	// The files of the game client share one scope and mean nothing on their own.
+	{ ignores: [ 'Web/public/**', 'Web/lib/kkutu/**', 'node_modules/**' ] },
 	js.configs.recommended,
 	{
 		files: [ '**/*.js' ],
 		ignores: [ 'Web/lib/**' ],
 		languageOptions: { globals: globals.node },
 		rules: modernSyntax
-	}
+	},
+	...browserConfig.map((config) => ({ ...config, files: [ 'Web/lib/*.js' ] }))
 ];
