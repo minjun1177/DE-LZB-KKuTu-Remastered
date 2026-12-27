@@ -6,8 +6,12 @@ need_installed
 cd "${SERVER_DIR}/lib"
 PATH="$(dirname "${NODE:-$(find_node)}"):${PATH}"
 
-before=$(git rev-parse HEAD)
 git pull --ff-only
-if ! git diff --quiet "${before}" HEAD -- package-lock.json; then npm ci; fi
+# npm ci empties node_modules first, so the copy exists only after a complete installation.
+installed=node_modules/.installed-package-lock.json
+if ! cmp -s package-lock.json "${installed}"; then
+	npm ci
+	cp package-lock.json "${installed}"
+fi
 npm run build
 "${DEPLOY_DIR}/restart.sh"
