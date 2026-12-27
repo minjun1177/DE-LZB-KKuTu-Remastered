@@ -16,34 +16,34 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var MainDB	 = require("../db");
-var JLog	 = require("../../sub/jjlog");
-var UserLock = require("../../sub/userlock");
+import MainDB from '../db.js';
+import * as JLog from '../../sub/jjlog.js';
+import * as UserLock from '../../sub/userlock.js';
 
-exports.run = function(Server, page){
+export function run(Server, page){
 
-Server.post("/consume/:id", function(req, res){
+Server.post("/consume/:id", (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
-	var uid = req.session.profile.id;
-	var gid = req.params.id;
-	var isDyn = gid.charAt() == '$';
+	const uid = req.session.profile.id;
+	const gid = req.params.id;
+	const isDyn = gid.charAt() == '$';
 	
 	// 같은 아이템을 동시에 여러 번 사용해 보상을 여러 번 받는 것을 막기 위해 사용자별로 순서대로 처리한다.
-	UserLock.run(uid, res, function(){
-	MainDB.users.findOne([ '_id', uid ]).limit([ 'box', true ], [ 'kkutu', true ]).on(function($user){
+	UserLock.run(uid, res, () => {
+	MainDB.users.findOne([ '_id', uid ]).limit([ 'box', true ], [ 'kkutu', true ]).on(($user) => {
 		if(!$user) return res.json({ error: 400 });
 		if(!$user.box) return res.json({ error: 400 });
 		if(!$user.kkutu) $user.kkutu = {};
-		var q = $user.box[gid];
-		var output;
+		const q = $user.box[gid];
+		let output;
 		
 		if(!q) return res.json({ error: 430 });
-		MainDB.kkutu_shop.findOne([ '_id', isDyn ? gid.slice(0, 4) : gid ]).limit([ 'cost', true ]).on(function($item){
+		MainDB.kkutu_shop.findOne([ '_id', isDyn ? gid.slice(0, 4) : gid ]).limit([ 'cost', true ]).on(($item) => {
 			if(!$item) return res.json({ error: 430 });
 			consume($user, gid, 1);
 			output = useItem($user, $item, gid);
 			// 읽어 온 행 전체를 덮어쓰면 그 사이 바뀐 다른 값(돈, 차단 정보 등)이 옛 값으로 돌아가므로 바뀐 값만 저장한다.
-			MainDB.users.update([ '_id', uid ]).set([ 'box', $user.box ], [ 'kkutu', $user.kkutu ]).on(function($res){
+			MainDB.users.update([ '_id', uid ]).set([ 'box', $user.box ], [ 'kkutu', $user.kkutu ]).on(($res) => {
 				output.result = 200;
 				output.box = $user.box;
 				output.data = $user.kkutu;
@@ -54,9 +54,9 @@ Server.post("/consume/:id", function(req, res){
 	});
 });
 
-};
+}
 function useItem($user, $item, gid){
-	var R = { gain: [] };
+	const R = { gain: [] };
 	
 	switch($item._id){
 		case 'boxB2':
@@ -77,7 +77,7 @@ function useItem($user, $item, gid){
 	}
 	function got(key, value, term){
 		obtain($user, key, value, term);
-		R.gain.push({ key: key, value: value });
+		R.gain.push({ key, value });
 	}
 	function pick(arr){
 		return arr[Math.floor(Math.random() * arr.length)];
@@ -85,7 +85,7 @@ function useItem($user, $item, gid){
 	return R;
 }
 function consume($user, key, value){
-    var bd = $user.box[key];
+    const bd = $user.box[key];
     
     if(bd.value){
         // 기한이 끝날 때까지 box 자체에서 사라지지는 않는다. 기한 만료 여부 확인 시점: 1. 로그인 2. box 조회 3. 게임 결과 반영 직전 4. 해당 항목 사용 직전
@@ -95,13 +95,13 @@ function consume($user, key, value){
     }
 }
 function obtain($user, key, value, term, addValue){
-    var now = Math.round(Date.now() * 0.001);
+    const now = Math.round(Date.now() * 0.001);
     
     if(term){
         if($user.box[key]){
             if(addValue) $user.box[key].value += value;
             else $user.box[key].expire += term;
-        }else $user.box[key] = { value: value, expire: addValue ? term : (now + term) };
+        }else $user.box[key] = { value, expire: addValue ? term : (now + term) };
     }else{
         $user.box[key] = ($user.box[key] || 0) + value;
     }

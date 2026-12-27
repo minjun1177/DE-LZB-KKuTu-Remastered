@@ -8,10 +8,10 @@
  *
  * Keeps ban rules unified across game master (lobby) and slaves (game rooms).
  */
-const GLOBAL = require("./global.json");
-const JLog = require("./jjlog");
-const DCWH = require("./dcwh");
-const MainDB = require("../Web/db");
+import GLOBAL from './global.json' with { type: 'json' };
+import * as JLog from './jjlog.js';
+import * as DCWH from './dcwh.js';
+import MainDB from '../Web/db.js';
 
 const BAD_CHAT_REGEXP = new RegExp([
 	"느으*[^가-힣]*금마?",
@@ -35,14 +35,14 @@ const BAD_CHAT_REGEXP = new RegExp([
 	"sex"
 ].join('|'), 'i');
 
-exports.addDate = function(num){
+export function addDate(num){
 	if(isNaN(num)) return;
 	return Date.now() + num * 24 * 60 * 60 * 1000;
-};
-exports.hasBadWord = function(text){
+}
+export function hasBadWord(text){
 	return typeof text === 'string' && BAD_CHAT_REGEXP.test(text);
-};
-exports.safeSocketSend = function(socket, text){
+}
+export function safeSocketSend(socket, text){
 	if(!socket || socket.readyState !== 1) return false;
 	try{
 		socket.send(text);
@@ -50,23 +50,23 @@ exports.safeSocketSend = function(socket, text){
 	}catch(e){
 		return false;
 	}
-};
+}
 // Determine the client IP used for blocking. X-Forwarded-For can be spoofed by clients,
 // so only trust it behind a WAF (Cloudflare) or when USE_X_FORWARDED_FOR is enabled.
-exports.getRemoteAddress = function(info){
-	var forwardedFor = info.headers['x-forwarded-for'];
-	var forwardedIp = forwardedFor ? forwardedFor.split(',')[0].trim() : null;
-	var direct = info.socket.remoteAddress;
+export function getRemoteAddress(info){
+	const forwardedFor = info.headers['x-forwarded-for'];
+	const forwardedIp = forwardedFor ? forwardedFor.split(',')[0].trim() : null;
+	const direct = info.socket.remoteAddress;
 
 	if(!GLOBAL.WAF && !GLOBAL.USER_BLOCK_OPTIONS.USE_X_FORWARDED_FOR) return direct;
 	return info.headers['cf-connecting-ip'] || forwardedIp || direct;
-};
+}
 function reject($c, reasonBlocked, ipBlockedUntil){
-	exports.safeSocketSend($c.socket, JSON.stringify({
+	safeSocketSend($c.socket, JSON.stringify({
 		type: 'error',
 		code: 446,
-		reasonBlocked: reasonBlocked,
-		ipBlockedUntil: ipBlockedUntil
+		reasonBlocked,
+		ipBlockedUntil
 	}));
 	if($c.socket) $c.socket.close();
 }
@@ -74,19 +74,17 @@ function reject($c, reasonBlocked, ipBlockedUntil){
  * Close connection if the connecting IP is blocked, otherwise call next.
  * @param release	Whether to lift expired blocks (only the master receiving initial connections releases them)
  */
-exports.checkIpBlock = function($c, next, release){
-	var opts = GLOBAL.USER_BLOCK_OPTIONS || {};
-	var blockIp = $c.remoteAddress;
+export function checkIpBlock($c, next, release){
+	const opts = GLOBAL.USER_BLOCK_OPTIONS || {};
+	const blockIp = $c.remoteAddress;
 
 	if(!opts.USE_MODULE) return next();
 	if(opts.BLOCK_IP_ONLY_FOR_GUEST && !$c.guest) return next();
 	if(!blockIp) return next();
 
-	MainDB.ip_block.findOne([ '_id', blockIp ]).on(function($body){
-		var ipBlockedUntil;
-
+	MainDB.ip_block.findOne([ '_id', blockIp ]).on(($body) => {
 		if(!$body || !$body.reasonBlocked) return next();
-		ipBlockedUntil = Number($body.ipBlockedUntil);
+		let ipBlockedUntil = Number($body.ipBlockedUntil);
 		if(isNaN(ipBlockedUntil)) ipBlockedUntil = 0;
 		if(ipBlockedUntil === -1 || ipBlockedUntil > Date.now()){
 			reject($c, $body.reasonBlocked, ipBlockedUntil);
@@ -103,14 +101,14 @@ exports.checkIpBlock = function($c, next, release){
 		}
 		next();
 	});
-};
+}
 /**
  * Count abusive chat occurrences toward the auto-ban threshold (MAX_BAD_COUNT_ON_CHAT times within BAD_CLEAR_SECOND).
  * @param gaming	Whether the room is currently in-game (words submitted during gameplay are not counted)
  */
-exports.shouldAutobanByBadChat = function($c, text, gaming){
+export function shouldAutobanByBadChat($c, text, gaming){
 	if(!GLOBAL.USE_AUTOBAN) return false;
-	if(!exports.hasBadWord(text)) return false;
+	if(!hasBadWord(text)) return false;
 	if(gaming) return false;
 
 	const autoban = GLOBAL.AUTOBAN || {};
@@ -126,9 +124,9 @@ exports.shouldAutobanByBadChat = function($c, text, gaming){
 	$c._badChatExpireAt = now + (clearSecond * 1000);
 
 	return $c._badChatCount >= maxCount;
-};
+}
 // Block the connecting IP and disconnect the client. Returns true if blocked.
-exports.applyAutoban = function($c, reasonKey){
+export function applyAutoban($c, reasonKey){
 	if(!GLOBAL.USE_AUTOBAN) return false;
 	if(!MainDB.ip_block) return false;
 	if(!$c) return false;
@@ -146,10 +144,10 @@ exports.applyAutoban = function($c, reasonKey){
 		let days = Number(autoban.AUTOBAN_DAYS);
 		if(isNaN(days) || days < 1) days = 1;
 		reasonBlocked = `${autoban.AUTOBAN_MESSAGE || ''}${reasonText}`;
-		ipBlockedUntil = exports.addDate(days);
+		ipBlockedUntil = addDate(days);
 	}
 
-	MainDB.ip_block.findOne([ '_id', blockIp ]).on(function($body){
+	MainDB.ip_block.findOne([ '_id', blockIp ]).on(($body) => {
 		if($body) MainDB.ip_block.update([ '_id', blockIp ]).set([ 'reasonBlocked', reasonBlocked ], [ 'ipBlockedUntil', ipBlockedUntil ]).on();
 		else MainDB.ip_block.insert([ '_id', blockIp ], [ 'reasonBlocked', reasonBlocked ], [ 'ipBlockedUntil', ipBlockedUntil ]).on();
 	});
@@ -158,4 +156,4 @@ exports.applyAutoban = function($c, reasonKey){
 
 	JLog.info(`[AutoBan] IP ${blockIp} blocked for ${$c.id} (${reasonText})`);
 	return true;
-};
+}

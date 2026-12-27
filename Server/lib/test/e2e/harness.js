@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 const DEFAULT_LIB_DIR = path.resolve(import.meta.dirname, '../..');
 const SCHEMA_PATH = path.join(import.meta.dirname, 'schema.sql');
@@ -99,7 +100,7 @@ export async function startStack({ libDir = process.env.KKUTU_LIB_DIR || DEFAULT
 	};
 	// Fails at once when a cluster worker crashes instead of waiting for the timeout.
 	function assertAlive(name){
-		if(/\bdied$/m.test(output[name].replace(/\x1b\[\d+m/g, ''))) throw new Error(`The ${name} server crashed\n${output[name]}`);
+		if(/\bdied$/m.test(stripVTControlCharacters(output[name]))) throw new Error(`The ${name} server crashed\n${output[name]}`);
 	}
 	function launch(name, command, args, env = {}){
 		const child = spawn(command, args, { cwd: path.join(root, 'Server'), env: { ...process.env, NODE_OPTIONS: '', ...env }, stdio: [ 'ignore', 'pipe', 'pipe' ] });

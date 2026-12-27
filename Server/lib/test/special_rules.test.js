@@ -1,15 +1,16 @@
 // 여러 규칙의 특수규칙(머, 한영타, 닉네임, 깐깐한 비사전) 테스트
 // 실행: cd Server/lib && node --test test/
-const test = require('node:test');
-const assert = require('node:assert');
-const Const = require('../const');
+import test from 'node:test';
+import assert from 'node:assert';
+import * as Const from '../const.js';
 
 const MODULES = { KSH: 'classic', KKT: 'classic', KAP: 'classic', HUN: 'hunmin', KDA: 'daneo', EDA: 'daneo', KSS: 'sock', ESS: 'sock', CSQ: 'jaqwi', KCW: 'crossword' };
+const RULES = Object.fromEntries(await Promise.all([ ...new Set(Object.values(MODULES)) ].map(async (name) => [ name, await import(`../Game/games/${name}.js`) ])));
 const INJEONG = Const.KOR_FLAG.INJEONG;
 
 // submit()을 실제로 실행하고 조회한 단어, 발행된 메시지, 채팅을 돌려준다.
 function play(mode, text, { opts = {}, game = {}, words = {}, users = [], robot = false, data, playing = true } = {}){
-	const Rule = require(`../Game/games/${MODULES[mode]}`);
+	const Rule = RULES[MODULES[mode]];
 	const out = { looked: [], sent: [], chats: [] };
 	const query = (find) => {
 		const q = { limit: () => q, set: () => q, on: (cb) => { if(cb) cb(find()); } };

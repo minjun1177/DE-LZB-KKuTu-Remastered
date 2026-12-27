@@ -1,7 +1,7 @@
 // A practice round in every game mode end to end. Run: npm run test:e2e
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { connect, sleep, startStack } from './harness.mjs';
+import { connect, sleep, startStack } from './harness.js';
 
 const MODES = [ 'EKT', 'ESH', 'KKT', 'KSH', 'CSQ', 'KCW', 'KTY', 'ETY', 'KAP', 'HUN', 'KDA', 'EDA', 'KSS', 'ESS', 'KDG', 'EDG' ];
 const mode = (code) => MODES.indexOf(code);

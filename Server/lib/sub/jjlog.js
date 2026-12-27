@@ -18,14 +18,14 @@
 
 // 모듈 호출
 
-const { styleText } = require('util');
+import { styleText } from 'node:util';
 // Discord Webhook [S]
-var GLOBAL = require('./global.json');
-const { WebhookClient, EmbedBuilder } = require('discord.js');
-let UseDiscordWebhook = GLOBAL.USE_DISCORD_WEBHOOK && GLOBAL.DISCORD_WEBHOOK_URL && GLOBAL.DISCORD_WEBHOOK_URL.startsWith("https://discord.com/api/webhooks/");
-let SEND_WEBHOOK_AT_JLOG = false
-var JLog_wh_nickname = 'JLog Alert';
-var MENTION_ON_ERROR = true;
+import GLOBAL from './global.json' with { type: 'json' };
+import { WebhookClient, EmbedBuilder } from 'discord.js';
+const UseDiscordWebhook = GLOBAL.USE_DISCORD_WEBHOOK && GLOBAL.DISCORD_WEBHOOK_URL && GLOBAL.DISCORD_WEBHOOK_URL.startsWith("https://discord.com/api/webhooks/");
+const SEND_WEBHOOK_AT_JLOG = false
+const JLog_wh_nickname = 'JLog Alert';
+const MENTION_ON_ERROR = true;
 async function sendDiscordWebhookOnJLog(whurl, type, message, color) {
 	const shouldSendWebhook = UseDiscordWebhook && (SEND_WEBHOOK_AT_JLOG || (type === "Error" && MENTION_ON_ERROR));
 	if (!shouldSendWebhook) return;
@@ -34,7 +34,7 @@ async function sendDiscordWebhookOnJLog(whurl, type, message, color) {
 	// (임베드 필드는 1024자 제한이 있어 긴 오류 메시지를 그대로 넣으면 예외가 발생한다)
 	try {
 		let text = String(message == null ? "" : message);
-		if (text.length > 900) text = text.slice(0, 897) + "...";
+		if (text.length > 900) text = `${text.slice(0, 897)  }...`;
 		const dcwhclient = new WebhookClient({ url: whurl });
 		const dcwhembed = new EmbedBuilder()
 			.setTitle("JLog Alert")
@@ -58,43 +58,43 @@ async function sendDiscordWebhookOnJLog(whurl, type, message, color) {
 // Discord Webhook [E]
 
 function callLog(text){
-	var date = new Date();
-	var o = {
+	const date = new Date();
+	const o = {
 		year: 1900 + date.getYear(),
 		month: date.getMonth() + 1,
 		date: date.getDate(),
 		hour: date.getHours(),
 		minute: date.getMinutes(),
 		second: date.getSeconds()
-	}, i;
+	};
 	
-	for(i in o){
-		if(o[i] < 10) o[i] = "0"+o[i];
+	for(const i in o){
+		if(o[i] < 10) o[i] = `0${o[i]}`;
 		else o[i] = o[i].toString();
 	}
-	console.log("["+o.year+"-"+o.month+"-"+o.date+" "+o.hour+":"+o.minute+":"+o.second+"] "+text);
+	console.log(`[${o.year}-${o.month}-${o.date} ${o.hour}:${o.minute}:${o.second}] ${text}`);
 }
-exports.log = function(text){
+export function log(text){
 	callLog(text);
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Log", text, 0x00AE86);
-};
-exports.info = function(text){
+}
+export function info(text){
 	callLog(styleText('cyan', String(text)));
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Info", text, 0x007BFF);
-};
-exports.success = function(text){
+}
+export function success(text){
 	callLog(styleText('green', String(text)));
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Success", text, 0x28A745);
-};
-exports.alert = function(text){
+}
+export function alert(text){
 	callLog(styleText('yellow', String(text)));
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Alert", text, 0xFFFF00);
-};
-exports.warn = function(text){
+}
+export function warn(text){
 	callLog(styleText([ 'black', 'bgYellow' ], String(text)));
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Warning", text, 0xFFFF00);
-};
-exports.error = function(text){
+}
+export function error(text){
 	callLog(styleText('bgRed', String(text)));
 	sendDiscordWebhookOnJLog(GLOBAL.DISCORD_WEBHOOK_URL, "Error", text, 0xFF0000);
-};
+}

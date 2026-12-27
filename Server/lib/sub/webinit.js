@@ -18,48 +18,48 @@
 
 // By https://github.com/ishqqytiger
 
-var File	 = require("fs");
-var Path	 = require("path");
-var GLOBAL	 = require("./global.json");
-var PUBLIC_DIR = Path.resolve(__dirname, "../Web/public");
-var JLog	 = require("./jjlog");
-var Language = {
-	'ko_KR': require("../Web/lang/ko_KR.json"),
-	'en_US': require("../Web/lang/en_US.json")
-};
+import File from 'node:fs';
+import Path from 'node:path';
+import GLOBAL from './global.json' with { type: 'json' };
+import * as JLog from './jjlog.js';
 
+const PUBLIC_DIR = Path.resolve(import.meta.dirname, "../Web/public");
+const LANG_DIR = Path.resolve(import.meta.dirname, "../Web/lang");
+const MOBILE_AVAILABLE = [ "portal", "main", "kkutu" ];
 const DEFAULT_LOCALE = "ko_KR";
 const LOCALE_COOKIE = "kkt_locale";
 const LOCALE_NAMES = { 'ko_KR': "한국어", 'en_US': "English" };
 
-for(let lang in Language) updateThemes(lang);
+const Language = {};
+
+updateLanguage();
 
 function updateThemes(lang){
 	Language[lang].themes = {};
-	for(let j in Language[lang].kkutu)
+	for(const j in Language[lang].kkutu)
 		if(j.includes("theme_"))
 			Language[lang].themes[j] = Language[lang].kkutu[j];
 }
 function updateLanguage(){
-	var i, src;
-	
-	for(i in Language){
-		src = `../Web/lang/${i}.json`;
-		
-		delete require.cache[require.resolve(src)];
-		Language[i] = require(src);
-
-		updateThemes(i);
+	for(const lang in LOCALE_NAMES){
+		Language[lang] = JSON.parse(File.readFileSync(Path.join(LANG_DIR, `${lang}.json`), 'utf8'));
+		updateThemes(lang);
+	}
+}
+/** Adds the names and descriptions of the shop items to every language. */
+export function setShopItems($docs){
+	for(const lang in Language){
+		Language[lang].SHOP = {};
+		for(const $doc of $docs) Language[lang].SHOP[$doc._id] = [ $doc[`name_${lang}`], $doc[`desc_${lang}`] ];
 	}
 }
 function getLanguage(locale, page, shop){
-	var i;
-	var L = Language[locale] || {};
-	var R = {};
+	const L = Language[locale] || {};
+	const R = {};
 	
-	for(i in L.GLOBAL) R[i] = L.GLOBAL[i];
-	if(shop) for(i in L.SHOP) R[i] = L.SHOP[i];
-	if(L[page]) for(i in L[page]) R[i] = L[page][i];
+	for(const i in L.GLOBAL) R[i] = L.GLOBAL[i];
+	if(shop) for(const i in L.SHOP) R[i] = L.SHOP[i];
+	if(L[page]) for(const i in L[page]) R[i] = L[page][i];
 	if(page == "help" || page == "search") Object.assign(R, L.themes);
 	if(R['title']){
 		const serverName = (process.env['KKT_SV_NAME'] || '').trim();
@@ -76,11 +76,10 @@ function hasPublicFile(rel){
 	}
 }
 function getCookie(req, name){
-	var list = String(req.headers.cookie || "").split(/;\s*/);
-	var i, eq;
+	const list = String(req.headers.cookie || "").split(/;\s*/);
 	
-	for(i in list){
-		eq = list[i].indexOf("=");
+	for(const i in list){
+		const eq = list[i].indexOf("=");
 		if(eq > 0 && list[i].slice(0, eq) == name){
 			try{
 				return decodeURIComponent(list[i].slice(eq + 1));
@@ -96,20 +95,19 @@ function setLocaleCookie(res, lang){
 }
 // 언어는 ?locale= 로 고르면 쿠키에 저장해, 이후 이동(게임 시작, 로그인 등)에서 locale이 URL에서 빠져도 유지한다.
 function resolveLocale(req, res){
-	var q = req.query.locale;
-	var c;
+	const q = req.query.locale;
 	
 	if(typeof q == 'string' && Language[q]){
 		if(getCookie(req, LOCALE_COOKIE) != q) setLocaleCookie(res, q);
 		return q;
 	}
-	c = getCookie(req, LOCALE_COOKIE);
+	const c = getCookie(req, LOCALE_COOKIE);
 	if(c && Language[c]) return c;
 	return DEFAULT_LOCALE;
 }
 // 현재 주소에서 locale 매개변수만 뺀 경로 (언어 전환 뒤 같은 페이지로 돌아오기 위해 사용)
 function getReturnPath(req){
-	var url;
+	let url;
 	
 	try{
 		url = new URL(req.originalUrl, "http://localhost");
@@ -120,18 +118,16 @@ function getReturnPath(req){
 	return url.pathname + url.search;
 }
 function isSafeReturnPath(path){
-	return typeof path == 'string' && /^\/(?![\/\\])/.test(path);
+	return typeof path == 'string' && /^\/(?![/\\])/.test(path);
 }
 function getLocaleSwitch(req, current){
-	var next = encodeURIComponent(getReturnPath(req));
+	const next = encodeURIComponent(getReturnPath(req));
 	
-	return Object.keys(LOCALE_NAMES).filter(function(code){ return Language[code]; }).map(function(code){
-		return { code: code, name: LOCALE_NAMES[code], current: code == current, href: `/locale/${code}?next=${next}` };
-	});
+	return Object.keys(LOCALE_NAMES).filter((code) => Language[code]).map((code) => ({ code, name: LOCALE_NAMES[code], current: code == current, href: `/locale/${code}?next=${next}` }));
 }
-function isInternalIp(ip){
+export function isInternalIp(ip){
 	if(!ip) return false;
-	var normalized = String(ip).trim().toLowerCase();
+	let normalized = String(ip).trim().toLowerCase();
 	if(normalized.startsWith("::ffff:")) normalized = normalized.slice(7);
 	if(normalized == "::1" || normalized == "127.0.0.1" || normalized == "localhost") return true;
 	if(normalized.startsWith("10.")) return true;
@@ -139,7 +135,7 @@ function isInternalIp(ip){
 	if(/^172\.(1[6-9]|2\d|3[0-1])\./.test(normalized)) return true;
 	return false;
 }
-function page(req, res, file, data){
+export function page(req, res, file, data){
 	if(data == undefined)	data = {};
 	if(req.session.createdAt){
 		if(new Date() - req.session.createdAt > 3600000){
@@ -149,9 +145,9 @@ function page(req, res, file, data){
 		req.session.createdAt = new Date();
 	}
 
-	var cfConnectingIp = req.get('CF-Connecting-IP');
-	var addr = GLOBAL.WAF ? (req.ip || "") : (cfConnectingIp || "");
-	var sid = req.session.id || "";
+	const cfConnectingIp = req.get('CF-Connecting-IP');
+	const addr = GLOBAL.WAF ? (req.ip || "") : (cfConnectingIp || "");
+	const sid = req.session.id || "";
 	
 	data.published = global.isPublic;
 	data.lang = resolveLocale(req, res);
@@ -168,8 +164,8 @@ function page(req, res, file, data){
 		if(req.query.pc){
 			data.as_pc = true;
 			data.page = file;
-		}else if(exports.MOBILE_AVAILABLE && exports.MOBILE_AVAILABLE.includes(file)){
-			data.page = 'm_' + file;
+		}else if(MOBILE_AVAILABLE.includes(file)){
+			data.page = `m_${file}`;
 		}else{
 			data.mobile = false;
 			data.page = file;
@@ -183,36 +179,34 @@ function page(req, res, file, data){
 	
 	JLog.log(`${addr}@${sid.slice(0, 10)} ${data.page}, ${JSON.stringify(req.params)}`);
 	JLog.log(`${req.get('X-Forwarded-For')}, ${cfConnectingIp}`);
-	res.render(data.page, data, function(err, html){
+	res.render(data.page, data, (err, html) => {
 		if(err) res.send(err.toString());
 		else res.send(html);
 	});
 }
-exports.init = function(Server, shop){
-	Server.get("/language/:page/:lang", function(req, res){
-		var page = req.params.page.replace(/_/g, "/");
-		var lang = req.params.lang;
+export function init(Server, shop){
+	Server.get("/language/:page/:lang", (req, res) => {
+		let page = req.params.page.replace(/_/g, "/");
+		const lang = req.params.lang;
 		
 		if(page.substr(0, 2) == "m/") page = page.slice(2);
 			if(page == "portal") page = "kkutu";
-		res.send("window.L = "+JSON.stringify(getLanguage(lang, page, shop))+";");
+		res.send(`window.L = ${JSON.stringify(getLanguage(lang, page, shop))};`);
 	});
 	// 언어 전환: 쿠키에 저장하고 원래 보던 페이지로 돌아간다. (다른 사이트로의 이동은 허용하지 않는다)
-	Server.get("/locale/:lang", function(req, res){
-		var lang = req.params.lang;
-		var next = req.query.next;
+	Server.get("/locale/:lang", (req, res) => {
+		const lang = req.params.lang;
+		const next = req.query.next;
 		
 		if(Language[lang]) setLocaleCookie(res, lang);
 		res.redirect(isSafeReturnPath(next) ? next : "/");
 	});
-	Server.get("/language/flush", function(req, res){
+	Server.get("/language/flush", (req, res) => {
 		// 누구나 언어 파일을 다시 읽게 할 수 없도록 관리자 또는 내부망에서만 허용한다.
-		var isAdmin = req.session && req.session.profile && GLOBAL.ADMIN.indexOf(req.session.profile.id) != -1;
+		const isAdmin = req.session && req.session.profile && GLOBAL.ADMIN.indexOf(req.session.profile.id) != -1;
 		
 		if(!isAdmin && !isInternalIp(req.ip)) return res.sendStatus(403);
 		updateLanguage();
 		res.sendStatus(200);
 	});
-};
-exports.page = page;
-exports.isInternalIp = isInternalIp;
+}

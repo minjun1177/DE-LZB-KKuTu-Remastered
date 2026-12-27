@@ -16,18 +16,17 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var WebSocket = require('ws');
-var File = require('fs');
-var Path = require('path');
-var Const = require("../const");
-var https = require('https');
-var Secure = require('../sub/secure');
-var Server;
-var HTTPS_Server
+import WebSocket from 'ws';
+import File from 'node:fs';
+import Path from 'node:path';
+import * as Const from '../const.js';
+import https from 'node:https';
+import Secure from '../sub/secure.js';
+let Server;
 
 if(Const.IS_SECURED || Const.WAF) {
 	const options = Secure();
-	HTTPS_Server = https.createServer(options)
+	const HTTPS_Server = https.createServer(options)
 		.listen(process.env['KKUTU_PORT']);
 	Server = new WebSocket.Server({server: HTTPS_Server});
 } else {
@@ -36,18 +35,17 @@ if(Const.IS_SECURED || Const.WAF) {
 		perMessageDeflate: false
 	});
 }
-var Master = require('./master');
-var KKuTu = require('./kkutu');
-var Lizard = require('../sub/lizard');
-var MainDB = require('../Web/db');
-var JLog = require('../sub/jjlog');
-var GLOBAL = require('../sub/global.json');
-var Blocker = require('../sub/blocker');
+import * as Master from './master.js';
+import KKuTu from './kkutu.js';
+import MainDB from '../Web/db.js';
+import * as JLog from '../sub/jjlog.js';
+import GLOBAL from '../sub/global.json' with { type: 'json' };
+import * as Blocker from '../sub/blocker.js';
 
-var DIC = {};
-var DNAME = {};
-var ROOM = {};
-var RESERVED = {};
+const DIC = {};
+const DNAME = {};
+const ROOM = {};
+const RESERVED = {};
 
 const CHAN = process.env['CHANNEL'];
 const GUEST_PERMISSION = Master.GUEST_PERMISSION;
@@ -56,21 +54,21 @@ const ENABLE_FORM = Master.ENABLE_FORM;
 const MODE_LENGTH = Master.MODE_LENGTH;
 JLog.info(`<< KKuTu Server:${Server.options.port} >>`);
 
-process.on('uncaughtException', function(err){
-	var text = `:${process.env['KKUTU_PORT']} [${new Date().toLocaleString()}] ERROR: ${err.toString()}\n${err.stack}`;
+process.on('uncaughtException', (err) => {
+	const text = `:${process.env['KKUTU_PORT']} [${new Date().toLocaleString()}] ERROR: ${err.toString()}\n${err.stack}`;
 	
-	for(var i in DIC){
+	for(const i in DIC){
 		DIC[i].send('dying');
 	}
-	File.appendFile(Path.resolve(__dirname, "../../../KKUTU_ERROR.log"), text + "\n", function(res){
+	File.appendFile(Path.resolve(import.meta.dirname, "../../../KKUTU_ERROR.log"), `${text  }\n`, (res) => {
 		JLog.error(`ERROR OCCURRED! This worker will die in 10 seconds.`);
 		console.log(text);
 	});
-	setTimeout(function(){
+	setTimeout(() => {
 		process.exit();
 	}, 10000);
 });
-process.on('message', function(msg){
+process.on('message', (msg) => {
 	switch(msg.type){
 		case "invite-error":
 			if(!DIC[msg.target]) break;
@@ -85,8 +83,8 @@ process.on('message', function(msg){
 				room: msg.room,
 				spec: msg.spec,
 				pass: msg.pass,
-				_expiration: setTimeout(function(tg, create){
-					process.send({ type: "room-expired", id: msg.room.id, create: create });
+				_expiration: setTimeout((tg, create) => {
+					process.send({ type: "room-expired", id: msg.room.id, create });
 					delete RESERVED[tg];
 				}, 10000, msg.session, msg.create)
 			};
@@ -102,21 +100,22 @@ MainDB.ready = function(){
 	JLog.success("DB is ready.");
 	KKuTu.init(MainDB, DIC, ROOM, GUEST_PERMISSION);
 };
-Server.on('connection', function(socket, info){
-	var chunk = info.url.slice(1).split('&');
-	var key = chunk[0];
-	var reserve = RESERVED[key] || {}, room;
-	var $c;
+Server.on('connection', (socket, info) => {
+	const chunk = info.url.slice(1).split('&');
+	const key = chunk[0];
+	const reserve = RESERVED[key] || {};
+	let room;
+	let $c;
 	
-	socket.on('error', function(err){
-		JLog.warn("Error on #" + key + " on ws: " + err.toString());
+	socket.on('error', (err) => {
+		JLog.warn(`Error on #${key  } on ws: ${err.toString()}`);
 	});
 	if(CHAN != Number(chunk[1])){
 		JLog.warn(`Wrong channel value ${chunk[1]} on @${CHAN}`);
 		socket.close();
 		return;
 	}
-	if(room = reserve.room){
+	if((room = reserve.room)){
 		if(room._create){
 			room._id = room.id;
 			delete room.id;
@@ -129,7 +128,7 @@ Server.on('connection', function(socket, info){
 		socket.close();
 		return;
 	}
-	MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).on(function($body){
+	MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).on(($body) => {
 		$c = new KKuTu.Client(socket, $body ? $body.profile : null, key);
 		$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
 		$c.remoteAddress = Blocker.getRemoteAddress(info);
@@ -137,8 +136,8 @@ Server.on('connection', function(socket, info){
 			DIC[$c.id].send('error', { code: 408 });
 			DIC[$c.id].socket.close();
 		}
-		Blocker.checkIpBlock($c, function(){
-		$c.refresh().then(function(ref){
+		Blocker.checkIpBlock($c, () => {
+		$c.refresh().then((ref) => {
 			if($c.socket.readyState !== 1) return;
 			if(ref.result == 200){
 				DIC[$c.id] = $c;
@@ -162,13 +161,13 @@ Server.on('connection', function(socket, info){
 		});
 	});
 });
-Server.on('error', function(err){
-	JLog.warn("Error on ws: " + err.toString());
+Server.on('error', (err) => {
+	JLog.warn(`Error on ws: ${err.toString()}`);
 });
 KKuTu.onClientMessage = function($c, msg){
-	var stable = true;
-	var temp;
-	var now = (new Date()).getTime();
+	let stable = true;
+	let temp;
+	const now = (new Date()).getTime();
 	
 	if(!msg) return;
 	
@@ -228,9 +227,9 @@ KKuTu.onClientMessage = function($c, msg){
 				}
 				if(msg.whisper){
 					if(typeof msg.whisper !== 'string') return;
-					process.send({ type: "tail-report", id: $c.id, chan: CHAN, place: $c.place, msg: msg });
+					process.send({ type: "tail-report", id: $c.id, chan: CHAN, place: $c.place, msg });
 					msg.whisper.split(',').forEach(v => {
-						if(temp = DIC[DNAME[v]]){
+						if((temp = DIC[DNAME[v]])){
 							temp.send('chat', { from: $c.profile.title || $c.profile.name, profile: $c.profile, value: msg.value });
 						}else{
 							$c.sendError(424, v);
@@ -411,14 +410,12 @@ KKuTu.onClientMessage = function($c, msg){
 	}
 };
 KKuTu.onClientClosed = function($c, code){
-	var name;
-
 	if($c.socket) $c.socket.removeAllListeners();
 	// 같은 계정이 다시 접속해 DIC가 새 클라이언트로 바뀐 경우(408), 새 클라이언트의 정보를 지우면 안 된다.
 	if(DIC[$c.id] !== $c) return;
 	delete DIC[$c.id];
 	if($c.profile){
-		name = ($c.profile.title || $c.profile.name || "").replace(/\s/g, "");
+		const name = ($c.profile.title || $c.profile.name || "").replace(/\s/g, "");
 		if(DNAME[name] == $c.id) delete DNAME[name];
 	}
 	KKuTu.publish('disconnRoom', { id: $c.id });

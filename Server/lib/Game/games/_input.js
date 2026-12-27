@@ -40,7 +40,7 @@ const HANGUL_FINALS = Object.keys(HANGUL_FINAL_INDEX);
 /**
  * 한영타(hanyungta), 머(muuu) 특수규칙에 따라 입력을 바꾼다. 봇의 입력에는 쓰지 않는다.
  */
-exports.convertInput = function(text, lang, opts){
+export function convertInput(text, lang, opts){
 	if(opts.hanyungta){
 		// convert to ko or en
 		if(lang == "ko"){
@@ -58,11 +58,11 @@ exports.convertInput = function(text, lang, opts){
 		text = text.replace(/[머대]/g, match => match === '머' ? '대' : '머');
 	}
 	return text;
-};
-exports.composeHangulInput = composeHangulInput;
+}
+export { composeHangulInput };
 function decodeHangulKeystrokes(input){ 
-	return Array.from(input).map(function(char){
-		var k = char.charCodeAt(0) - 0xAC00;
+	return Array.from(input).map((char) => {
+		const k = char.charCodeAt(0) - 0xAC00;
 
 		if(k < 0 || k > 11171) return KEYBOARD_KO_TO_EN[char] || char;
 		return KEYBOARD_KO_TO_EN[HANGUL_INITIALS[Math.floor(k / 588)]]
@@ -71,47 +71,42 @@ function decodeHangulKeystrokes(input){
 	}).join('');
 }
 function composeHangulInput(input){
-	var parts;
-	var out = "";
-	var i;
+	let out = "";
 
 	if(typeof input !== "string") return input;
-	parts = input.split("/");
-	for(i=0; i<parts.length; i++) out += composeHangulChunk(parts[i].trim());
+	const parts = input.split("/");
+	for(let i=0; i<parts.length; i++) out += composeHangulChunk(parts[i].trim());
 
 	return out;
 }
 function composeHangulChunk(input){
-	var chars;
-	var out = "";
-	var i = 0;
-	var initial, medialRes, finalRes;
-	var lead, leadPair, leadStep, vowel, tail;
+	let out = "";
+	let i = 0;
 
-	chars = Array.from(input);
+	const chars = Array.from(input);
 
 	while(i < chars.length){
-		lead = chars[i];
-		leadPair = HANGUL_INITIAL_COMBINE[lead + (chars[i + 1] || "")];
-		leadStep = (leadPair && HANGUL_MEDIAL_INDEX[chars[i + 2]] !== undefined) ? 2 : 1;
+		let lead = chars[i];
+		const leadPair = HANGUL_INITIAL_COMBINE[lead + (chars[i + 1] || "")];
+		const leadStep = (leadPair && HANGUL_MEDIAL_INDEX[chars[i + 2]] !== undefined) ? 2 : 1;
 		if(leadStep === 2) lead = leadPair;
-		initial = HANGUL_INITIAL_INDEX[lead];
+		const initial = HANGUL_INITIAL_INDEX[lead];
 		if(initial === undefined){
 			out += lead;
 			i++;
 			continue;
 		}
 
-		medialRes = readMedial(chars, i + leadStep);
+		const medialRes = readMedial(chars, i + leadStep);
 		if(!medialRes){
 			out += lead;
 			i += leadStep;
 			continue;
 		}
 
-		vowel = medialRes.medial;
-		finalRes = readFinal(chars, medialRes.next);
-		tail = finalRes ? finalRes.final : "";
+		const vowel = medialRes.medial;
+		const finalRes = readFinal(chars, medialRes.next);
+		const tail = finalRes ? finalRes.final : "";
 		out += String.fromCharCode(0xAC00 + (initial * 21 + HANGUL_MEDIAL_INDEX[vowel]) * 28 + HANGUL_FINAL_INDEX[tail]);
 		i = finalRes ? finalRes.next : medialRes.next;
 	}
@@ -119,29 +114,27 @@ function composeHangulChunk(input){
 	return out;
 }
 function readMedial(chars, index){
-	var first = chars[index];
-	var second = chars[index + 1];
-	var combined;
+	const first = chars[index];
+	const second = chars[index + 1];
 
 	if(first == null) return null;
 	if(HANGUL_MEDIAL_INDEX[first] === undefined) return null;
 
 	if(second != null){
-		combined = HANGUL_MEDIAL_COMBINE[first + second];
+		const combined = HANGUL_MEDIAL_COMBINE[first + second];
 		if(combined) return { medial: combined, next: index + 2 };
 	}
 	return { medial: first, next: index + 1 };
 }
 function readFinal(chars, index){
-	var first = chars[index];
-	var second = chars[index + 1];
-	var cluster;
+	const first = chars[index];
+	const second = chars[index + 1];
 
 	if(first == null) return null;
 	if(HANGUL_FINAL_INDEX[first] === undefined || HANGUL_FINAL_INDEX[first] === 0) return null;
 
 	if(second != null){
-		cluster = HANGUL_FINAL_COMBINE[first + second];
+		const cluster = HANGUL_FINAL_COMBINE[first + second];
 		if(cluster && HANGUL_FINAL_INDEX[cluster] !== undefined && HANGUL_MEDIAL_INDEX[chars[index + 2]] === undefined){
 			return { final: cluster, next: index + 2 };
 		}

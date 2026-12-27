@@ -1,7 +1,7 @@
 // Run: cd Server/lib && node --test test/
-const test = require('node:test');
-const assert = require('node:assert');
-const { buildRows, columnsOf } = require('../sub/manner_maker');
+import test from 'node:test';
+import assert from 'node:assert';
+import { buildRows, columnsOf } from '../sub/manner_maker.js';
 
 function row(lang, char, filled){
 	const names = columnsOf(lang).map(c => c.name);

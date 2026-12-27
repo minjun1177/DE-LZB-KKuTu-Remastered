@@ -16,13 +16,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var File = require("fs");
+import File from 'node:fs';
+import Path from 'node:path';
 
-global.isPublic = false;
-
-File.readFile(__dirname + "/pub.txt", function(err, doc){
-	if(doc){
-		global.isPublic = true;
-	}
-	if(exports.ready) exports.ready(global.isPublic);
-});
+// The file `pub.txt` turns on public mode.
+global.isPublic = File.existsSync(Path.join(import.meta.dirname, "pub.txt"));

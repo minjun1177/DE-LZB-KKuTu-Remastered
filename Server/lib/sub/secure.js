@@ -21,10 +21,10 @@
  * 보안처리 관련 코드 생성
  */
 
-const Const = require('../const')
-const File = require('fs')
+import * as Const from '../const.js';
+import File from 'node:fs';
 
-module.exports = () => {
+export default () => {
     const options = {};
     if(Const.SSL_OPTIONS.isPFX == true) {
         options.pfx = File.readFileSync(Const.SSL_OPTIONS.PFX);

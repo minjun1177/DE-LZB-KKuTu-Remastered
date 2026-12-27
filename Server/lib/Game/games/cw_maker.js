@@ -30,8 +30,8 @@
  * Docker: docker compose exec game node lib/Game/games/cw_maker.js --count 10 --yes
  */
 
-const Const = require('../../const');
-const readline = require('readline');
+import * as Const from '../../const.js';
+import readline from 'node:readline';
 
 const BOARD_SIZE = 8;
 const LANG = 'ko';
@@ -169,28 +169,28 @@ const MAPS = [
 
 /* ---------------------------------------------------------------- 옵션 */
 function parseArgs(argv){
-	var opts = { count: 1, maps: null, yes: false, dryRun: false, timeout: 20, minHit: 0, allowReuse: false, meanFilter: true, seed: null, listMaps: false, check: false, quiet: false, help: false };
-	var i, a, v;
-	var need = function(name){
+	const opts = { count: 1, maps: null, yes: false, dryRun: false, timeout: 20, minHit: 0, allowReuse: false, meanFilter: true, seed: null, listMaps: false, check: false, quiet: false, help: false };
+	let i, v;
+	const need = function(name){
 		if(i + 1 >= argv.length) fail(`${name} 옵션에 값이 필요합니다.`);
 		return argv[++i];
 	};
-	var num = function(name, text, min){
-		var n = Number(text);
+	const num = function(name, text, min){
+		const n = Number(text);
 
 		if(!isFinite(n) || n < min) fail(`${name} 값이 올바르지 않습니다: ${text}`);
 		return n;
 	};
 
 	for(i = 0; i < argv.length; i++){
-		a = argv[i];
+		let a = argv[i];
 		if(a.indexOf("=") > 0 && a.startsWith("--")){
 			argv.splice(i + 1, 0, a.slice(a.indexOf("=") + 1));
 			a = a.slice(0, a.indexOf("="));
 		}
 		switch(a){
 			case "-n": case "--count": opts.count = Math.floor(num(a, need(a), 1)); break;
-			case "-m": case "--map": v = need(a); opts.maps = (opts.maps || []).concat(v.split(",").map(function(s){ return s.trim(); }).filter(Boolean)); break;
+			case "-m": case "--map": v = need(a); opts.maps = (opts.maps || []).concat(v.split(",").map((s) => s.trim()).filter(Boolean)); break;
 			case "-y": case "--yes": opts.yes = true; break;
 			case "--dry-run": opts.dryRun = true; break;
 			case "-t": case "--timeout": opts.timeout = num(a, need(a), 1); break;
@@ -215,27 +215,25 @@ function fail(message){
 /* ---------------------------------------------------------------- 맵 */
 // queue의 "xydl" 한 칸 = x, y, 방향(0 가로 / 1 세로), 길이
 function parseMap(map){
-	var slots = map.queue.trim().split(/\s+/).map(function(item){
-		return { x: Number(item[0]), y: Number(item[1]), dir: Number(item[2]), len: Number(item[3]) };
-	});
-	var cellDir = {};
-	var errors = [];
+	const slots = map.queue.trim().split(/\s+/).map((item) => ({ x: Number(item[0]), y: Number(item[1]), dir: Number(item[2]), len: Number(item[3]) }));
+	const cellDir = {};
+	const errors = [];
 
-	slots.forEach(function(s, i){
+	slots.forEach((s, i) => {
 		s.index = i;
 		s.cells = [];
 		if(item4(s)) errors.push(`칸 정의 오류 ${JSON.stringify(s)}`);
-		for(var k = 0; k < s.len; k++){
-			var x = s.x + (s.dir ? 0 : k), y = s.y + (s.dir ? k : 0);
-			var key = x + "," + y;
+		for(let k = 0; k < s.len; k++){
+			const x = s.x + (s.dir ? 0 : k), y = s.y + (s.dir ? k : 0);
+			const key = `${x  },${y}`;
 
 			if(x >= BOARD_SIZE || y >= BOARD_SIZE) errors.push(`${i}번 칸이 판 밖으로 나감 (${key})`);
-			if(cellDir[key + "," + s.dir] !== undefined) errors.push(`${i}번 칸이 같은 방향 칸과 겹침 (${key})`);
-			cellDir[key + "," + s.dir] = i;
+			if(cellDir[`${key  },${s.dir}`] !== undefined) errors.push(`${i}번 칸이 같은 방향 칸과 겹침 (${key})`);
+			cellDir[`${key  },${s.dir}`] = i;
 			s.cells.push(key);
 		}
 	});
-	return { name: map.name, slots: slots, errors: errors };
+	return { name: map.name, slots, errors };
 
 	function item4(s){
 		return [ s.x, s.y, s.dir, s.len ].some(isNaN) || s.dir > 1 || s.len < 2;
@@ -247,21 +245,21 @@ function slotCode(s){
 
 /* ---------------------------------------------------------------- 난수 */
 function makeRandom(seed){
-	var a = (seed === null || seed === undefined) ? Math.floor(Math.random() * 4294967296) : seed >>> 0;
+	let a = (seed === null || seed === undefined) ? Math.floor(Math.random() * 4294967296) : seed >>> 0;
 
 	// mulberry32
 	return function(){
 		a = (a + 0x6D2B79F5) >>> 0;
-		var t = a;
+		let t = a;
 		t = Math.imul(t ^ (t >>> 15), t | 1);
 		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
 		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 	};
 }
 function shuffle(arr, random){
-	for(var i = arr.length - 1; i > 0; i--){
-		var j = Math.floor(random() * (i + 1));
-		var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+	for(let i = arr.length - 1; i > 0; i--){
+		const j = Math.floor(random() * (i + 1));
+		const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
 	}
 	return arr;
 }
@@ -269,19 +267,19 @@ function shuffle(arr, random){
 /* ---------------------------------------------------------------- 단어 색인 */
 // 길이별로 단어를 모으고, (위치, 글자)마다 해당 단어 번호 목록을 만든다. 패턴 검색은 이 목록들의 교집합이다.
 function WordIndex(rows){
-	var my = this;
+	const my = this;
 
 	my.byLen = {};
-	rows.forEach(function(row){
-		var w = row._id, len = w.length;
-		var b = my.byLen[len] || (my.byLen[len] = { words: [], hits: [], all: [], pos: [] });
-		var idx = b.words.length;
+	rows.forEach((row) => {
+		const w = row._id, len = w.length;
+		const b = my.byLen[len] || (my.byLen[len] = { words: [], hits: [], all: [], pos: [] });
+		const idx = b.words.length;
 
 		b.words.push(w);
 		b.hits.push(Number(row.hit) || 0);
 		b.all.push(idx);
-		for(var k = 0; k < len; k++){
-			var p = b.pos[k] || (b.pos[k] = {});
+		for(let k = 0; k < len; k++){
+			const p = b.pos[k] || (b.pos[k] = {});
 			(p[w[k]] || (p[w[k]] = [])).push(idx);
 		}
 	});
@@ -289,22 +287,23 @@ function WordIndex(rows){
 }
 // pattern: 글자 또는 null 배열. 반환: 단어 번호 배열 (정렬되어 있음)
 WordIndex.prototype.match = function(pattern){
-	var b = this.byLen[pattern.length];
-	var lists = [], k, list, res, i, j;
+	const b = this.byLen[pattern.length];
+	const lists = [];
+	let i, j;
 
 	if(!b) return [];
-	for(k = 0; k < pattern.length; k++){
+	for(let k = 0; k < pattern.length; k++){
 		if(pattern[k] === null) continue;
-		list = b.pos[k] && b.pos[k][pattern[k]];
+		const list = b.pos[k] && b.pos[k][pattern[k]];
 		if(!list) return [];
 		lists.push(list);
 	}
 	if(!lists.length) return b.all;
-	lists.sort(function(p, q){ return p.length - q.length; });
-	res = lists[0];
-	for(k = 1; k < lists.length && res.length; k++){
-		list = lists[k];
-		var out = [];
+	lists.sort((p, q) => p.length - q.length);
+	let res = lists[0];
+	for(let k = 1; k < lists.length && res.length; k++){
+		const list = lists[k];
+		const out = [];
 		for(i = 0, j = 0; i < res.length && j < list.length;){
 			if(res[i] === list[j]){ out.push(res[i]); i++; j++; }
 			else if(res[i] < list[j]) i++;
@@ -320,41 +319,41 @@ WordIndex.prototype.hit = function(len, idx){ return this.byLen[len].hits[idx]; 
 /* ---------------------------------------------------------------- 풀이 */
 // 백트래킹: 매번 후보가 가장 적은 칸을 먼저 채우고(MRV), 어떤 칸의 후보가 0이 되면 되돌아간다.
 function solve(map, index, blocked, opts, random){
-	var slots = map.slots;
-	var grid = {};
-	var assigned = new Array(slots.length);
-	var used = new Set();
-	var deadline = Date.now() + opts.timeout * 1000;
-	var nodes = 0;
-	var aborted = false;
-	var MAX_TRY_PER_SLOT = 40;
+	const slots = map.slots;
+	const grid = {};
+	const assigned = new Array(slots.length);
+	const used = new Set();
+	const deadline = Date.now() + opts.timeout * 1000;
+	let nodes = 0;
+	let aborted = false;
+	const MAX_TRY_PER_SLOT = 40;
 
 	function pattern(s){
-		return s.cells.map(function(key){ return grid[key] || null; });
+		return s.cells.map((key) => grid[key] || null);
 	}
 	function available(len, list){
-		return list.filter(function(idx){
-			var w = index.word(len, idx);
+		return list.filter((idx) => {
+			const w = index.word(len, idx);
 			return !used.has(w) && !blocked.has(w);
 		});
 	}
 	// 후보가 많은 칸은 개수만 비교하면 되므로 거르지 않고, 적을 때만 이미 쓴·제외 단어를 걸러 정확히 센다.
 	function candidates(s, exact){
-		var list = index.match(pattern(s));
+		const list = index.match(pattern(s));
 
 		return (exact || list.length <= 200) ? available(s.len, list) : list;
 	}
 	function order(s, list){
 		// 자주 쓰인 단어(hit > 0)를 먼저, 같은 무리 안에서는 무작위로
-		var common = [], rare = [];
+		const common = [], rare = [];
 
-		list.forEach(function(idx){ (index.hit(s.len, idx) > 0 ? common : rare).push(idx); });
+		list.forEach((idx) => { (index.hit(s.len, idx) > 0 ? common : rare).push(idx); });
 		return shuffle(common, random).concat(shuffle(rare, random));
 	}
 	function place(s, w){
-		var set = [];
+		const set = [];
 
-		s.cells.forEach(function(key, k){
+		s.cells.forEach((key, k) => {
 			if(!grid[key]){ grid[key] = w[k]; set.push(key); }
 		});
 		assigned[s.index] = w;
@@ -362,18 +361,19 @@ function solve(map, index, blocked, opts, random){
 		return set;
 	}
 	function unplace(s, w, set){
-		set.forEach(function(key){ delete grid[key]; });
+		set.forEach((key) => { delete grid[key]; });
 		assigned[s.index] = undefined;
 		used.delete(w);
 	}
 	function step(){
-		var best = null, bestList = null, i, s, list;
+		let best = null;
+		let bestList = null;
 
 		if(++nodes % 64 == 0 && Date.now() > deadline){ aborted = true; return false; }
-		for(i = 0; i < slots.length; i++){
-			s = slots[i];
+		for(let i = 0; i < slots.length; i++){
+			const s = slots[i];
 			if(assigned[i]) continue;
-			list = candidates(s);
+			const list = candidates(s);
 			if(!list.length) return false;
 			if(!best || list.length < bestList.length){ best = s; bestList = list; }
 		}
@@ -383,10 +383,10 @@ function solve(map, index, blocked, opts, random){
 			if(!bestList.length) return false;
 		}
 
-		var tries = order(best, bestList).slice(0, MAX_TRY_PER_SLOT);
-		for(i = 0; i < tries.length; i++){
-			var w = index.word(best.len, tries[i]);
-			var set = place(best, w);
+		const tries = order(best, bestList).slice(0, MAX_TRY_PER_SLOT);
+		for(let i = 0; i < tries.length; i++){
+			const w = index.word(best.len, tries[i]);
+			const set = place(best, w);
 
 			if(step()) return true;
 			unplace(best, w, set);
@@ -394,9 +394,9 @@ function solve(map, index, blocked, opts, random){
 		}
 		return false;
 	}
-	var ok = step();
+	const ok = step();
 
-	return { ok: ok, aborted: aborted, nodes: nodes, words: assigned.slice(), grid: grid };
+	return { ok, aborted, nodes, words: assigned.slice(), grid };
 }
 
 /* ---------------------------------------------------------------- 검증·출력 */
@@ -408,34 +408,34 @@ function hasMeaning(mean, word){
 	return stripMarks(mean).split(word).join("").trim().length > 0;
 }
 function encodeBoard(map, words){
-	return map.slots.map(function(s, i){ return slotCode(s) + "," + words[i]; }).join("|");
+	return map.slots.map((s, i) => `${slotCode(s)  },${words[i]}`).join("|");
 }
 // 저장 형식 문자열을 맵과 사전으로 점검한다. 오류 목록을 돌려준다. (뜻풀이가 없는 단어는 noMean에 모은다)
 function validateBoard(mapDef, data, meanOf, noMean){
-	var errors = [];
-	var items = String(data || "").split("|").map(function(item){ return item.split(","); });
-	var grid = {};
-	var seen = {};
+	const errors = [];
+	const items = String(data || "").split("|").map((item) => item.split(","));
+	const grid = {};
+	const seen = {};
 
 	if(mapDef){
-		var expected = mapDef.slots.map(slotCode).sort().join("|");
-		var actual = items.map(function(it){ return it.slice(0, 4).join(","); }).sort().join("|");
+		const expected = mapDef.slots.map(slotCode).sort().join("|");
+		const actual = items.map((it) => it.slice(0, 4).join(",")).sort().join("|");
 		if(expected != actual) errors.push("맵 칸 배치와 다름");
 	}
-	items.forEach(function(it){
+	items.forEach((it) => {
 		if(it.length != 5){ errors.push(`형식 오류: ${it.join(",")}`); return; }
-		var x = Number(it[0]), y = Number(it[1]), dir = Number(it[2]), len = Number(it[3]), w = it[4];
+		const x = Number(it[0]), y = Number(it[1]), dir = Number(it[2]), len = Number(it[3]), w = it[4];
 
 		if(w.length != len) errors.push(`길이 불일치: ${w} (${len})`);
 		if(seen[w]) errors.push(`판 안에서 중복: ${w}`);
 		seen[w] = true;
-		for(var k = 0; k < w.length; k++){
-			var key = (x + (dir == 1 ? 0 : k)) + "," + (y + (dir == 1 ? k : 0));
+		for(let k = 0; k < w.length; k++){
+			const key = `${x + (dir == 1 ? 0 : k)  },${y + (dir == 1 ? k : 0)}`;
 			if(grid[key] && grid[key] != w[k]) errors.push(`교차 글자 불일치 (${key}: ${grid[key]}/${w[k]})`);
 			grid[key] = w[k];
 		}
 		if(meanOf){
-			var mean = meanOf[w];
+			const mean = meanOf[w];
 			if(mean === undefined) errors.push(`사전에 없음: ${w}`);
 			else if(!hasMeaning(mean, w) && noMean) noMean.push(w);
 		}
@@ -443,28 +443,28 @@ function validateBoard(mapDef, data, meanOf, noMean){
 	return errors;
 }
 function drawBoard(map, words){
-	var grid = {};
-	var y, x, line, out = [ "   " + [ 0, 1, 2, 3, 4, 5, 6, 7 ].join(" ") ];
+	const grid = {};
+	const out = [ `   ${[ 0, 1, 2, 3, 4, 5, 6, 7 ].join(" ")}` ];
 
-	map.slots.forEach(function(s, i){
-		s.cells.forEach(function(key, k){ grid[key] = words[i][k]; });
+	map.slots.forEach((s, i) => {
+		s.cells.forEach((key, k) => { grid[key] = words[i][k]; });
 	});
-	for(y = 0; y < BOARD_SIZE; y++){
-		line = y + " ";
-		for(x = 0; x < BOARD_SIZE; x++) line += grid[x + "," + y] || "　";
+	for(let y = 0; y < BOARD_SIZE; y++){
+		let line = `${y  } `;
+		for(let x = 0; x < BOARD_SIZE; x++) line += grid[`${x  },${y}`] || "　";
 		out.push(line);
 	}
 	return out.join("\n");
 }
 function clip(text, len){
 	text = String(text || "").replace(/\s+/g, " ");
-	return text.length > len ? text.slice(0, len - 1) + "…" : text;
+	return text.length > len ? `${text.slice(0, len - 1)  }…` : text;
 }
 
 /* ---------------------------------------------------------------- DB */
 function query(Pg, sql, params){
-	return new Promise(function(resolve, reject){
-		Pg.query(sql, params || [], function(err, res){
+	return new Promise((resolve, reject) => {
+		Pg.query(sql, params || [], (err, res) => {
 			if(err) reject(err);
 			else resolve(res.rows);
 		});
@@ -481,51 +481,51 @@ function loadWords(Pg, opts){
 		${opts.meanFilter ? "AND mean ~ $6" : ""}`, [ BOARD_SIZE, FLAG_MAX, Const.KOR_GROUP.source, THEME_EXCLUDE, opts.minHit ].concat(opts.meanFilter ? [ MEAN_FILTER ] : []));
 }
 function countMeanings(Pg){
-	return query(Pg, `SELECT count(*) AS n FROM kkutu_${LANG} WHERE mean ~ $1`, [ MEAN_FILTER ]).then(function(rows){ return Number(rows[0].n); });
+	return query(Pg, `SELECT count(*) AS n FROM kkutu_${LANG} WHERE mean ~ $1`, [ MEAN_FILTER ]).then((rows) => Number(rows[0].n));
 }
 function loadBoards(Pg){
 	return query(Pg, `SELECT _id, map, data FROM kkutu_cw_${LANG} ORDER BY _id`);
 }
 function loadMeans(Pg, words){
 	if(!words.length) return Promise.resolve({});
-	return query(Pg, `SELECT _id, mean FROM kkutu_${LANG} WHERE _id = ANY($1)`, [ words ]).then(function(rows){
-		var R = {};
-		rows.forEach(function(row){ R[row._id] = row.mean; });
+	return query(Pg, `SELECT _id, mean FROM kkutu_${LANG} WHERE _id = ANY($1)`, [ words ]).then((rows) => {
+		const R = {};
+		rows.forEach((row) => { R[row._id] = row.mean; });
 		return R;
 	});
 }
 function insertBoard(Pg, mapName, data){
-	return query(Pg, `INSERT INTO kkutu_cw_${LANG} (map, data) VALUES ($1, $2) RETURNING _id`, [ mapName, data ]).then(function(rows){ return rows[0]._id; });
+	return query(Pg, `INSERT INTO kkutu_cw_${LANG} (map, data) VALUES ($1, $2) RETURNING _id`, [ mapName, data ]).then((rows) => rows[0]._id);
 }
 
 /* ---------------------------------------------------------------- 실행 */
 function ask(question){
-	var rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+	const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
-	return new Promise(function(resolve){
-		rl.question(question, function(answer){
+	return new Promise((resolve) => {
+		rl.question(question, (answer) => {
 			rl.close();
 			resolve(String(answer || "").trim().toLowerCase());
 		});
 	});
 }
 async function runCheck(Pg, mapDefs){
-	var boards = await loadBoards(Pg);
-	var words = new Set();
-	var bad = 0;
-	var usage = {};
+	const boards = await loadBoards(Pg);
+	const words = new Set();
+	let bad = 0;
+	const usage = {};
 
-	boards.forEach(function(b){
-		String(b.data || "").split("|").forEach(function(item){ words.add(item.split(",")[4]); });
+	boards.forEach((b) => {
+		String(b.data || "").split("|").forEach((item) => { words.add(item.split(",")[4]); });
 	});
-	var meanOf = await loadMeans(Pg, Array.from(words).filter(Boolean));
+	const meanOf = await loadMeans(Pg, Array.from(words).filter(Boolean));
 
-	var noMeanBoards = [];
+	const noMeanBoards = [];
 
-	boards.forEach(function(b){
-		var mapDef = mapDefs[b.map];
-		var noMean = [];
-		var errors = validateBoard(mapDef, b.data, meanOf, noMean);
+	boards.forEach((b) => {
+		const mapDef = mapDefs[b.map];
+		const noMean = [];
+		const errors = validateBoard(mapDef, b.data, meanOf, noMean);
 
 		usage[b.map] = (usage[b.map] || 0) + 1;
 		if(!mapDef) errors.unshift(`알 수 없는 맵: ${b.map}`);
@@ -540,33 +540,36 @@ async function runCheck(Pg, mapDefs){
 	if(noMeanBoards.length){
 		console.log(`뜻풀이가 없는 단어가 들어 있는 판 ${noMeanBoards.length}개 (게임에서 해당 문제의 힌트가 비어 보입니다)`);
 		if(noMeanBoards.length == boards.length) console.log("  → 모든 판이 해당됩니다. 사전(kkutu_ko)에 뜻풀이가 들어 있지 않은 것 같습니다. (레포의 db.sql은 뜻풀이가 비어 있습니다)");
-		else noMeanBoards.slice(0, 20).forEach(function(item){ console.log(`  #${item.id}: ${item.words.join(", ")}`); });
+		else noMeanBoards.slice(0, 20).forEach((item) => { console.log(`  #${item.id}: ${item.words.join(", ")}`); });
 	}
 	return bad ? 2 : 0;
 }
 async function runGenerate(Pg, mapDefs, opts){
-	var random = makeRandom(opts.seed);
-	var boards = await loadBoards(Pg);
-	var usage = {};
-	var blocked = new Set(BANNED_WORDS);
-	var names = Object.keys(mapDefs);
-	var saved = 0, made = 0, failed = 0;
+	const random = makeRandom(opts.seed);
+	const boards = await loadBoards(Pg);
+	const usage = {};
+	const blocked = new Set(BANNED_WORDS);
+	let names = Object.keys(mapDefs);
+	let saved = 0;
+	let made = 0;
+	let failed = 0;
 	// 마지막 성공 이후 연속으로 실패한 횟수와 맵. 모든 맵이 거듭 실패하면 남은 단어로는 더 만들 수 없으므로 멈춘다.
-	var failStreak = 0, failedMaps = new Set();
-	var started = Date.now();
+	let failStreak = 0;
+	const failedMaps = new Set();
+	const started = Date.now();
 
-	names.forEach(function(n){ usage[n] = 0; });
-	boards.forEach(function(b){
+	names.forEach((n) => { usage[n] = 0; });
+	boards.forEach((b) => {
 		usage[b.map] = (usage[b.map] || 0) + 1;
-		if(!opts.allowReuse) String(b.data || "").split("|").forEach(function(item){ var w = item.split(",")[4]; if(w) blocked.add(w); });
+		if(!opts.allowReuse) String(b.data || "").split("|").forEach((item) => { const w = item.split(",")[4]; if(w) blocked.add(w); });
 	});
 	if(opts.maps){
-		opts.maps.forEach(function(n){ if(!mapDefs[n]) fail(`알 수 없는 맵: ${n} (--list-maps 로 목록 확인)`); });
+		opts.maps.forEach((n) => { if(!mapDefs[n]) fail(`알 수 없는 맵: ${n} (--list-maps 로 목록 확인)`); });
 		names = opts.maps;
 	}
 
 	console.log("사전 단어를 불러오는 중...");
-	var index = new WordIndex(await loadWords(Pg, opts));
+	const index = new WordIndex(await loadWords(Pg, opts));
 	console.log(`후보 단어 ${index.size}개, 제외 단어 ${blocked.size}개 (${((Date.now() - started) / 1000).toFixed(1)}초)`);
 	if(!opts.meanFilter) console.log("주의: --no-mean-filter 로 만든 판은 뜻풀이가 없는 단어가 들어가 게임에서 힌트가 비어 보일 수 있습니다.");
 	if(index.size < 1000){
@@ -581,13 +584,13 @@ async function runGenerate(Pg, mapDefs, opts){
 		}
 	}
 
-	for(var n = 0; n < opts.count; n++){
+	for(let n = 0; n < opts.count; n++){
 		// 가장 적게 쓰인 맵부터 (같으면 무작위)
-		var mapName = shuffle(names.slice(), random).sort(function(a, b){ return usage[a] - usage[b]; })[0];
-		var map = mapDefs[mapName];
-		var t0 = Date.now();
-		var result = solve(map, index, blocked, opts, random);
-		var secs = ((Date.now() - t0) / 1000).toFixed(1);
+		const mapName = shuffle(names.slice(), random).sort((a, b) => usage[a] - usage[b])[0];
+		const map = mapDefs[mapName];
+		const t0 = Date.now();
+		const result = solve(map, index, blocked, opts, random);
+		const secs = ((Date.now() - t0) / 1000).toFixed(1);
 
 		if(!result.ok){
 			failed++;
@@ -607,41 +610,41 @@ async function runGenerate(Pg, mapDefs, opts){
 		made++;
 		// 이번 실행에서 만든 판도 셈에 넣어 여러 개를 만들 때 맵이 고르게 쓰이게 한다.
 		usage[mapName]++;
-		var data = encodeBoard(map, result.words);
-		var meanOf = await loadMeans(Pg, result.words);
-		var noMean = [];
-		var errors = validateBoard(map, data, meanOf, noMean);
+		const data = encodeBoard(map, result.words);
+		const meanOf = await loadMeans(Pg, result.words);
+		const noMean = [];
+		const errors = validateBoard(map, data, meanOf, noMean);
 
 		if(opts.meanFilter && noMean.length) errors.push(`뜻풀이 없음: ${noMean.join(", ")}`);
 
 		console.log(`\n[${n + 1}/${opts.count}] ${mapName} (${secs}초, 탐색 ${result.nodes})`);
 		if(!opts.quiet){
 			console.log(drawBoard(map, result.words));
-			map.slots.forEach(function(s, i){
-				var w = result.words[i];
+			map.slots.forEach((s, i) => {
+				const w = result.words[i];
 				console.log(`  ${s.dir ? "세로" : "가로"} (${s.x},${s.y}) ${w}: ${hasMeaning(meanOf[w], w) ? clip(stripMarks(meanOf[w]).split(w).join("★"), 50) : "(뜻풀이 없음)"}`);
 			});
 		}
 		if(errors.length){
 			failed++;
-			console.log("  검증 실패: " + errors.join(" / "));
+			console.log(`  검증 실패: ${errors.join(" / ")}`);
 			continue;
 		}
-		var save = opts.yes && !opts.dryRun;
+		let save = opts.yes && !opts.dryRun;
 
 		if(!opts.dryRun && !opts.yes){
-			var answer = await ask("저장할까요? (y = 저장 / n = 건너뛰기 / q = 끝내기) ");
+			const answer = await ask("저장할까요? (y = 저장 / n = 건너뛰기 / q = 끝내기) ");
 			if(answer == "q") break;
 			save = answer == "y";
 		}
 		if(save){
-			var id = await insertBoard(Pg, mapName, data);
+			const id = await insertBoard(Pg, mapName, data);
 			saved++;
-			result.words.forEach(function(w){ blocked.add(w); });
+			result.words.forEach((w) => { blocked.add(w); });
 			console.log(`  저장됨 #${id}`);
 		}else{
 			// 저장하지 않은 판의 단어는 이번 실행에서 다시 쓰지 않아 다른 판이 나오게 한다.
-			result.words.forEach(function(w){ blocked.add(w); });
+			result.words.forEach((w) => { blocked.add(w); });
 		}
 	}
 	console.log(`\n완료: 생성 ${made}개, 저장 ${saved}개, 실패 ${failed}개${opts.dryRun ? " (--dry-run: 저장 안 함)" : ""}`);
@@ -649,9 +652,9 @@ async function runGenerate(Pg, mapDefs, opts){
 }
 async function main(Pg, mapDefs, opts){
 	if(opts.listMaps){
-		var usage = {};
-		(await loadBoards(Pg)).forEach(function(b){ usage[b.map] = (usage[b.map] || 0) + 1; });
-		Object.keys(mapDefs).forEach(function(n){
+		const usage = {};
+		(await loadBoards(Pg)).forEach((b) => { usage[b.map] = (usage[b.map] || 0) + 1; });
+		Object.keys(mapDefs).forEach((n) => {
 			console.log(`${n}\t칸 ${mapDefs[n].slots.length}개\t저장된 판 ${usage[n] || 0}개`);
 		});
 		return 0;
@@ -660,17 +663,16 @@ async function main(Pg, mapDefs, opts){
 	return runGenerate(Pg, mapDefs, opts);
 }
 
-(function(){
-	var opts = parseArgs(process.argv.slice(2));
-	var mapDefs = {};
-	var DB;
+(async function(){
+	const opts = parseArgs(process.argv.slice(2));
+	const mapDefs = {};
 
 	if(opts.help){
 		console.log(HELP);
 		process.exit(0);
 	}
-	MAPS.forEach(function(m){
-		var def = parseMap(m);
+	MAPS.forEach((m) => {
+		const def = parseMap(m);
 
 		if(def.errors.length){
 			console.warn(`맵 ${m.name}을(를) 건너뜁니다: ${def.errors.join(", ")}`);
@@ -682,11 +684,13 @@ async function main(Pg, mapDefs, opts){
 		console.log("입력 창이 없는 환경이라 저장 여부를 물을 수 없어 --dry-run 으로 실행합니다. 저장하려면 --yes 를 붙이세요.");
 		opts.dryRun = true;
 	}
-	DB = require('../../Web/db');
+	// Loaded only now, so that --help works without a database.
+	const { default: DB } = await import('../../Web/db.js');
+	
 	DB.ready = function(Redis, Pg){
-		main(Pg, mapDefs, opts).then(function(code){
+		main(Pg, mapDefs, opts).then((code) => {
 			process.exit(code);
-		}, function(err){
+		}, (err) => {
 			console.error(err && err.stack || err);
 			process.exit(1);
 		});

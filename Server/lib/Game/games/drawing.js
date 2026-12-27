@@ -16,29 +16,29 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-const Const = require('../../const');
-const Lizard = require('../../sub/lizard');
+import * as Const from '../../const.js';
+import * as Lizard from '../../sub/lizard.js';
 
 let DB;
 let DIC;
 
-exports.init = function(_DB, _DIC){
+export function init(_DB, _DIC){
 	DB = _DB;
 	DIC = _DIC;
-};
-exports.getTitle = function(){
+}
+export function getTitle(){
 	const R = new Lizard.Tail();
 	const my = this;
 
 	my.game.done = [];
-	setTimeout(function(){
+	setTimeout(() => {
 		R.go("①②③④⑤⑥⑦⑧⑨⑩");
 	}, 500);
 	return R;
-};
-exports.roundReady = function(){
+}
+export function roundReady(){
 	const my = this;
-	let ijl = my.opts.injpick.length;
+	const ijl = my.opts.injpick.length;
 
 	function getRandomIntInclusive(min, max) {
 		return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -57,7 +57,7 @@ exports.roundReady = function(){
 	my.game.fullImageString = ""
 	if(my.game.round <= my.round){
 		my.game.theme = my.opts.injpick[Math.floor(Math.random() * ijl)];
-		getAnswer.call(my, my.game.theme).then(function($ans){
+		getAnswer.call(my, my.game.theme).then(($ans) => {
 			if(!my.game.done) return;
 			if(!my.gaming) return;
 
@@ -84,10 +84,10 @@ exports.roundReady = function(){
 	}else{
 		my.roundEnd();
 	}
-};
-exports.turnStart = function(){
+}
+export function turnStart(){
 	const my = this;
-	let i;
+	
 
 	if(!my.game.answer) return;
 
@@ -96,26 +96,26 @@ exports.turnStart = function(){
 	my.game.meaned = 0;
 	my.game.primary = 0;
 	my.game.qTimer = setTimeout(my.turnEnd, my.game.roundTime);
-	my.game.hintTimer = setTimeout(function(){ turnHint.call(my); }, my.game.roundTime * 0.2)
-	my.game.hintTimer2 = setTimeout(function(){ turnHint.call(my); }, my.game.roundTime * 0.4)
-	my.game.hintTimer3 = setTimeout(function(){ turnHint.call(my); }, my.game.roundTime * 0.6);
-	my.game.hintTimer4 = setTimeout(function(){ turnHint.call(my); }, my.game.roundTime * 0.8);
+	my.game.hintTimer = setTimeout(() => { turnHint.call(my); }, my.game.roundTime * 0.2)
+	my.game.hintTimer2 = setTimeout(() => { turnHint.call(my); }, my.game.roundTime * 0.4)
+	my.game.hintTimer3 = setTimeout(() => { turnHint.call(my); }, my.game.roundTime * 0.6);
+	my.game.hintTimer4 = setTimeout(() => { turnHint.call(my); }, my.game.roundTime * 0.8);
 
 	// 정답은 그림을 그리는 사람에게만 보낸다. (모두에게 보내면 개발자 도구로 정답을 볼 수 있다)
 	sendTurnStart.call(my, {
 		roundTime: my.game.roundTime,
 		theme: my.game.theme
 	});
-};
+}
 function sendTurnStart(data){
 	const my = this;
-	let i, $c;
+	let $c;
 
 	if(my.practice){
-		if($c = DIC[my.master]) $c.send('turnStart', Object.assign({}, data, { word: my.game.answer._id }));
+		if(($c = DIC[my.master])) $c.send('turnStart', Object.assign({}, data, { word: my.game.answer._id }));
 		return;
 	}
-	for(i in DIC){
+	for(const i in DIC){
 		$c = DIC[i];
 		if($c.place != my.id) continue;
 		$c.send('turnStart', (i == my.game.painter) ? Object.assign({}, data, { word: my.game.answer._id }) : data);
@@ -129,7 +129,7 @@ function turnHint(){
 		}, true);
 	}
 }
-exports.turnEnd = function(){
+export function turnEnd(){
 	const my = this;
 
 	if(my.game.answer){
@@ -139,14 +139,14 @@ exports.turnEnd = function(){
 		});
 	}
 	my.game._rrt = setTimeout(my.roundReady, 2500);
-};
-exports.submit = function(client, text){
+}
+export function submit(client, text){
 	const my = this;
-	let score, t, i;
-	let $ans = my.game.answer;
-	let now = (new Date()).getTime();
-	let play = (my.game.seq ? my.game.seq.includes(client.id) : false) || client.robot;
-	let gu = my.game.giveup ? my.game.giveup.includes(client.id) : true;
+	
+	const $ans = my.game.answer;
+	const now = (new Date()).getTime();
+	const play = (my.game.seq ? my.game.seq.includes(client.id) : false) || client.robot;
+	const gu = my.game.giveup ? my.game.giveup.includes(client.id) : true;
 
 	if(!my.game.winner) return;
 	// 그림을 그리는 사람은 정답을 알고 있으므로 정답을 입력해도 점수를 얻지 못하고, 채팅으로도 보내지 않는다.
@@ -155,13 +155,13 @@ exports.submit = function(client, text){
 		&& text == $ans._id
 		&& play && !gu
 	){
-		t = now - my.game.roundAt;
+		const t = now - my.game.roundAt;
 		if(my.game.primary == 0) if(my.game.roundTime - t > 10000){ // 가장 먼저 맞힌 시점에서 10초 이내에 맞히면 점수 약간 획득
 			clearTimeout(my.game.qTimer);
 			my.game.qTimer = setTimeout(my.turnEnd, 10000);
 		}
 		clearTimeout(my.game.hintTimer);
-		score = my.getScore(text, t);
+		const score = my.getScore(text, t);
 		my.game.primary++;
 		my.game.winner.push(client.id);
 		if(!my.game.firstWinner) {
@@ -172,7 +172,7 @@ exports.submit = function(client, text){
 			target: client.id,
 			ok: true,
 			value: text,
-			score: score,
+			score,
 			bonus: 0
 		}, true);
 		client.invokeWordPiece(text, 0.9);
@@ -197,30 +197,30 @@ exports.submit = function(client, text){
 		my.game.fullImageString = ""
 		my.turnEnd();
 	}
-};
-exports.getScore = function(text, delay){
+}
+export function getScore(text, delay){
 	const my = this;
-	let rank = my.game.hum - my.game.primary + 3;
-	let tr = 1 - delay / my.game.roundTime;
-	let score = 60 * Math.pow(rank, 1.4) * ( 0.5 + 0.5 * tr );
+	const rank = my.game.hum - my.game.primary + 3;
+	const tr = 1 - delay / my.game.roundTime;
+	const score = 60 * Math.pow(rank, 1.4) * ( 0.5 + 0.5 * tr );
 
 	return Math.round(score * my.game.themeBonus);
-};
+}
 function getConsonants(word, lucky){
 	let R = "";
-	let i, len = word.length;
-	let c;
-	let rv = [];
+	
+	const len = word.length;
+	const rv = [];
 
 	lucky = lucky || 0;
 	while(lucky > 0){
-		c = Math.floor(Math.random() * len);
+		const c = Math.floor(Math.random() * len);
 		if(rv.includes(c)) continue;
 		rv.push(c);
 		lucky--;
 	}
 	for(let i=0; i<len; i++){
-		c = /[가-힣a-zA-Z]/.test(word.charAt(i));
+		let c = /[가-힣a-zA-Z]/.test(word.charAt(i));
 
 		if(!c || rv.includes(i)){
 			R += word.charAt(i);
@@ -237,8 +237,8 @@ function getConsonants(word, lucky){
 	return R;
 }
 function getHint($ans, theme){
-	let R = [];
-	let h1 = $ans.mean.split($ans._id).join("★");
+	const R = [];
+	const h1 = $ans.mean.split($ans._id).join("★");
 	let h2;
 	let tries = 0;
 
@@ -258,9 +258,9 @@ function getAnswer(theme, nomean){
 	const my = this;
 	const R = new Lizard.Tail();
 	if(my.rule.lang == 'ko') {
-		let args = [ [ '_id', { $nin: my.game.done } ] ];
+		const args = [ [ '_id', { $nin: my.game.done } ] ];
 
-		args.push([ 'theme', new RegExp("(,|^)(" + theme + ")(,|$)") ]);
+		args.push([ 'theme', new RegExp(`(,|^)(${theme  })(,|$)`) ]);
 		args.push([ 'type', Const.KOR_GROUP ]);
 		args.push([ 'flag', { $lte: 7 } ]);
 		if (!my.opts.unlimited) {
@@ -272,14 +272,13 @@ function getAnswer(theme, nomean){
 				args.push([ 'length(_id)', { $lte: 10}]);
 			}
 		}
-		DB.kkutu['ko'].find.apply(my, args).on(function($res){
+		DB.kkutu['ko'].find.apply(my, args).on(($res) => {
 			if(!$res) return R.go(null);
-			let pick;
 			let len = $res.length;
 
 			if (!len) return R.go(null);
 			do{
-				pick = Math.floor(Math.random() * len);
+				const pick = Math.floor(Math.random() * len);
 				if($res[pick]._id.length >= 2) if($res[pick].type == "INJEONG" || $res[pick].mean.length >= 0){
 					return R.go($res[pick]);
 				}
@@ -290,9 +289,9 @@ function getAnswer(theme, nomean){
 		});
 		return R;
 	} else if(my.rule.lang == 'en') {
-		let args = [ [ '_id', { $nin: my.game.done } ] ];
+		const args = [ [ '_id', { $nin: my.game.done } ] ];
 
-		args.push([ 'theme', new RegExp("(,|^)(" + theme + ")(,|$)") ]);
+		args.push([ 'theme', new RegExp(`(,|^)(${theme  })(,|$)`) ]);
 		if (!my.opts.unlimited) {
 			if (!my.opts.short) {
 				args.push([ 'length(_id)', { $gte: 4}]);
@@ -302,14 +301,13 @@ function getAnswer(theme, nomean){
 				args.push([ 'length(_id)', { $lte: 8}]);
 			}
 		}
-		DB.kkutu['en'].find.apply(my, args).on(function($res){
+		DB.kkutu['en'].find.apply(my, args).on(($res) => {
 			if(!$res) return R.go(null);
-			let pick;
 			let len = $res.length;
 
 			if(!len) return R.go(null);
 			do{
-				pick = Math.floor(Math.random() * len);
+				const pick = Math.floor(Math.random() * len);
 				if($res[pick]._id.length >= 2) if($res[pick].type == "INJEONG" || $res[pick].mean.length >= 0){
 					return R.go($res[pick]);
 				}

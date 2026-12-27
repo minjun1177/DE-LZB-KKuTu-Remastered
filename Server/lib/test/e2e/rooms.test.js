@@ -1,7 +1,7 @@
 // Rooms and games between players end to end. Run: npm run test:e2e
 import assert from 'node:assert/strict';
-import { after, before, describe, test } from 'node:test';
-import { connect, startStack, until } from './harness.mjs';
+import { after, before, test } from 'node:test';
+import { connect, startStack, until } from './harness.js';
 
 const MODES = [ 'EKT', 'ESH', 'KKT', 'KSH', 'CSQ', 'KCW', 'KTY', 'ETY', 'KAP', 'HUN', 'KDA', 'EDA', 'KSS', 'ESS', 'KDG', 'EDG' ];
 const mode = (code) => MODES.indexOf(code);

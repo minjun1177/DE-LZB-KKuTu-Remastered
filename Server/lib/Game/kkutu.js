@@ -16,94 +16,97 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var GUEST_PERMISSION;
-var Cluster = require("cluster");
-var Const = require('../const');
-var Lizard = require('../sub/lizard');
-var JLog = require('../sub/jjlog');
-const DiffMatchPatch = require("diff-match-patch");
+let GUEST_PERMISSION;
+import Cluster from 'node:cluster';
+import * as Const from '../const.js';
+import * as Lizard from '../sub/lizard.js';
+import * as JLog from '../sub/jjlog.js';
+import DiffMatchPatch from 'diff-match-patch';
 // Discord Webhook [S]
-var GLOBAL = require('../sub/global.json');
-var DCWH = require('../sub/dcwh');
-let UseDiscordWebhook = GLOBAL.USE_DISCORD_WEBHOOK && GLOBAL.DISCORD_WEBHOOK_URL && GLOBAL.DISCORD_WEBHOOK_URL.startsWith("https://discord.com/api/webhooks/");
+import GLOBAL from '../sub/global.json' with { type: 'json' };
+import * as DCWH from '../sub/dcwh.js';
+import * as Classic from './games/classic.js';
+import * as Crossword from './games/crossword.js';
+import * as Daneo from './games/daneo.js';
+import * as Drawing from './games/drawing.js';
+import * as Hunmin from './games/hunmin.js';
+import * as Jaqwi from './games/jaqwi.js';
+import * as Sock from './games/sock.js';
+import * as Typing from './games/typing.js';
+
+const KKuTu = {};
+export default KKuTu;
+const UseDiscordWebhook = GLOBAL.USE_DISCORD_WEBHOOK && GLOBAL.DISCORD_WEBHOOK_URL && GLOBAL.DISCORD_WEBHOOK_URL.startsWith("https://discord.com/api/webhooks/");
 // Discord Webhook [E]
-var DB;
-var SHOP;
-var DIC;
-var ROOM;
-var _rid;
-var Rule;
-var guestProfiles = [];
-var CHAN;
-var channel = process.env['CHANNEL'] || 0;
+let DB;
+let SHOP;
+let DIC;
+let ROOM;
+let _rid;
+// `RULE[...].rule` in const.js names one of these.
+const Rule = { Classic, Crossword, Daneo, Drawing, Hunmin, Jaqwi, Sock, Typing };
+const guestProfiles = [];
+let CHAN;
+const channel = process.env['CHANNEL'] || 0;
 
 const differ = new DiffMatchPatch();
 const GUEST_IMAGE = "/img/kkutu/guest.png";
 const MAX_OKG = 18;
 const PER_OKG = 600000;
 
-exports.init = function(_DB, _DIC, _ROOM, _GUEST_PERMISSION, _CHAN){
-	var i, k;
-	
+KKuTu.init = function(_DB, _DIC, _ROOM, _GUEST_PERMISSION, _CHAN){
 	DB = _DB;
 	DIC = _DIC;
 	ROOM = _ROOM;
 	GUEST_PERMISSION = _GUEST_PERMISSION;
 	CHAN = _CHAN;
 	_rid = 100;
-	DB.kkutu_shop.find().on(function($shop){
+	DB.kkutu_shop.find().on(($shop) => {
 		SHOP = {};
 		
-		$shop.forEach(function(item){
+		$shop.forEach((item) => {
 			SHOP[item._id] = item;
 		});
 	});
-	Rule = {};
-	for(i in Const.RULE){
-		k = Const.RULE[i].rule;
-		Rule[k] = require(`./games/${k.toLowerCase()}`);
-		Rule[k].init(DB, DIC);
-	}
+	for(const k in Rule) Rule[k].init(DB, DIC);
 };
-exports.getUserList = function(){
-	var i, res = {};
+KKuTu.getUserList = function(){
+	const res = {};
 	
-	for(i in DIC){
+	for(const i in DIC){
 		res[i] = DIC[i].getData();
 	}
 	
 	return res;
 };
-exports.getRoomList = function(){
-	var i, res = {};
+KKuTu.getRoomList = function(){
+	const res = {};
 	
-	for(i in ROOM){
+	for(const i in ROOM){
 		res[i] = ROOM[i].getData();
 	}
 	
 	return res;
 };
-exports.narrate = function(list, type, data){
-	list.forEach(function(v){
+KKuTu.narrate = function(list, type, data){
+	list.forEach((v) => {
 		if(DIC[v]) DIC[v].send(type, data);
 	});
 };
-exports.publish = function(type, data, _room){
-	var i;
-	
-	if(Cluster.isMaster){
-		for(i in DIC){
+KKuTu.publish = function(type, data, _room){
+	if(Cluster.isPrimary){
+		for(const i in DIC){
 			DIC[i].send(type, data);
 		}
 	}else if(Cluster.isWorker){
-		if(type == "room") process.send({ type: "room-publish", data: data, password: _room });
-		else for(i in DIC){
+		if(type == "room") process.send({ type: "room-publish", data, password: _room });
+		else for(const i in DIC){
 			DIC[i].send(type, data);
 		}
 	}
 };
-exports.Robot = function(target, place, level){
-	var my = this;
+KKuTu.Robot = function(target, place, level){
+	const my = this;
 	
 	my.id = target + place + Math.floor(Math.random() * 1000000000);
 	my.robot = true;
@@ -120,7 +123,7 @@ exports.Robot = function(target, place, level){
 			game: my.game,
 			data: my.data,
 			place: my.place,
-			target: target,
+			target,
 			equip: my.equip,
 			level: my.level,
 			ready: true
@@ -137,10 +140,8 @@ exports.Robot = function(target, place, level){
 	my.obtain = function(){};
 	my.invokeWordPiece = function(text, coef){};
 	my.publish = function(type, data, noBlock){
-		var i;
-		
 		if(my.target == null){
-			for(i in DIC){
+			for(const i in DIC){
 				if(DIC[i].place == place) DIC[i].send(type, data);
 			}
 		}else if(DIC[my.target]){
@@ -153,8 +154,8 @@ exports.Robot = function(target, place, level){
 	my.setLevel(level);
 	my.setTeam(0);
 };
-exports.Data = function(data){
-	var i, j;
+KKuTu.Data = function(data){
+	let j;
 	
 	if(!data) data = {};
 	
@@ -163,19 +164,19 @@ exports.Data = function(data){
 	this.connectDate = data.connectDate || 0;
 	this.enhance = data.enhance || {};
 	this.record = {};
-	for(i in Const.GAME_TYPE){
+	for(const i in Const.GAME_TYPE){
 		this.record[j = Const.GAME_TYPE[i]] = data.record ? (data.record[Const.GAME_TYPE[i]] || [0, 0, 0, 0]) : [0, 0, 0, 0];
 		if(!this.record[j][3]) this.record[j][3] = 0;
 	}
 	// 전, 승, 점수
 };
-exports.WebServer = function(socket){
-	var my = this;
+KKuTu.WebServer = function(socket){
+	const my = this;
 	
 	my.socket = socket;
 	
 	my.send = function(type, data){
-		var i, r = data || {};
+		const r = data || {};
 		
 		r.type = type;
 		
@@ -189,16 +190,15 @@ exports.WebServer = function(socket){
 				my.send('seek', { value: Object.keys(DIC).length });
 				break;
 			case 'narrate-friend':
-				exports.narrate(msg.list, 'friend', { id: msg.id, s: msg.s, stat: msg.stat });
+				KKuTu.narrate(msg.list, 'friend', { id: msg.id, s: msg.s, stat: msg.stat });
 				break;
 			default:
 		}
 	};
 	socket.on('message', my.onWebServerMessage);
 };
-exports.Client = function(socket, profile, sid){
-	var my = this;
-	var gp;
+KKuTu.Client = function(socket, profile, sid){
+	const my = this;
 	
 	if(profile){
 		my.id = profile.id;
@@ -206,9 +206,9 @@ exports.Client = function(socket, profile, sid){
 		delete my.profile.token;
 		delete my.profile.sid;
 	}else{
-		gp = guestProfiles[Math.floor(Math.random() * guestProfiles.length)];
+		const gp = guestProfiles[Math.floor(Math.random() * guestProfiles.length)];
 		
-		my.id = "guest__" + sid;
+		my.id = `guest__${sid}`;
 		my.guest = true;
 		my.profile = {
 			id: sid,
@@ -229,13 +229,13 @@ exports.Client = function(socket, profile, sid){
 	my.spam = 0;
 	my._pub = new Date();
 	
-	if(Cluster.isMaster){
+	if(Cluster.isPrimary){
 		my.onOKG = function(time){
 			// ?? 이럴 일이 없어야 한다.
 		};
 	}else{
 		my.onOKG = function(time){
-			var d = (new Date()).getDate();
+			const d = (new Date()).getDate();
 			
 			if(my.guest) return;
 			if(d != my.data.connectDate){
@@ -262,21 +262,22 @@ exports.Client = function(socket, profile, sid){
 	sendHeartbeatReq();
 	// _lastHeartbeat(마지막 응답 시각)과 타이머 핸들을 분리해야 연결이 끊겼을 때 타이머를 해제할 수 있다.
 	my._heartbeatTimer = setInterval(sendHeartbeatReq, 30000); // 30초마다 하트비트 전송
-	socket.on('close', function(code){
+	socket.on('close', (code) => {
 		clearInterval(my._heartbeatTimer);
 		if(ROOM[my.place]) ROOM[my.place].go(my);
 		if(my.subPlace) my.pracRoom.go(my);
-		exports.onClientClosed(my, code);
+		KKuTu.onClientClosed(my, code);
 	});
-	socket.on('message', function(msg){
-		var data, room = ROOM[my.place];
+	socket.on('message', (msg) => {
+		let data;
+		const room = ROOM[my.place];
 		if(!my) return;
 		if(!msg) return;
 		if(typeof msg !== "string") msg = String(msg);
 		try{ data = JSON.parse(msg); }catch(e){ data = { error: 400 }; }
 		if(!data || typeof data !== "object" || Array.isArray(data)) data = { error: 400 };
 		if(data.type == "heartbeat"){
-			exports.onClientMessage(my, data);
+			KKuTu.onClientMessage(my, data);
 			return;
 		}
 		// JLog.log(`Chan @${channel} Msg #${my.id}: ${msg}`);
@@ -296,10 +297,10 @@ exports.Client = function(socket, profile, sid){
 		}
 		if(Cluster.isWorker) process.send({ type: "tail-report", id: my.id, chan: channel, place: my.place, msg: data.error ? msg : data });
 		
-		exports.onClientMessage(my, data);
+		KKuTu.onClientMessage(my, data);
 	});
 	my.drawingCanvas = function(msg) {
-		let $room = ROOM[my.place];
+		const $room = ROOM[my.place];
 
 		if(!$room) return;
 		if(!$room.gaming) return;
@@ -308,7 +309,7 @@ exports.Client = function(socket, profile, sid){
 		$room.drawingCanvas(msg, my.id);
 	};
 	my.drawingStroke = function(msg) {
-		let $room = ROOM[my.place];
+		const $room = ROOM[my.place];
 
 		if(!$room) return;
 		if(!$room.gaming) return;
@@ -317,7 +318,7 @@ exports.Client = function(socket, profile, sid){
 		$room.drawingStroke(msg, my.id);
 	};
 	my.canvasNotValid = function(msg) {
-		let $room = ROOM[my.place];
+		const $room = ROOM[my.place];
 
 		if(!$room) return;
 		if(!$room.gaming) return;
@@ -326,7 +327,7 @@ exports.Client = function(socket, profile, sid){
 		my.send('drawCanvas', { diffed: false, data: $room.fullImageString })
 	};
 	my.getData = function(gaming){
-		var o = {
+		const o = {
 			id: my.id,
 			guest: my.guest,
 			game: {
@@ -354,18 +355,17 @@ exports.Client = function(socket, profile, sid){
 		if(data.exordial) my.exordial = DIC[data.id].exordial = data.exordial;
 	};
 	my.send = function(type, data){
-		var i, r = data || {};
+		const r = data || {};
 		
 		r.type = type;
 		
 		if(socket.readyState == 1) socket.send(JSON.stringify(r));
 	};
 	my.sendError = function(code, msg){
-		my.send('error', { code: code, message: msg });
+		my.send('error', { code, message: msg });
 	};
 	my.publish = function(type, data, noBlock){
-		var i;
-		var now = new Date(), st = now - my._pub;
+		const now = new Date(), st = now - my._pub;
 		
 		if(st <= Const.SPAM_ADD_DELAY) my.spam++;
 		else if(st >= Const.SPAM_CLEAR_DELAY) my.spam = 0;
@@ -387,34 +387,33 @@ exports.Client = function(socket, profile, sid){
 		}
 		data.profile = my.profile;
 		if(my.subPlace && type != 'chat') my.send(type, data);
-		else for(i in DIC){
+		else for(const i in DIC){
 			if(DIC[i].place == my.place) DIC[i].send(type, data);
 		}
-		if(Cluster.isWorker && type == 'user') process.send({ type: "user-publish", data: data });
+		if(Cluster.isWorker && type == 'user') process.send({ type: "user-publish", data });
 	};
 	my.chat = function(msg, code){
 		if(my.noChat) return my.send('chat', { notice: true, code: 443 });
-		my.publish('chat', { value: msg, notice: code ? true : false, code: code });
+		my.publish('chat', { value: msg, notice: code ? true : false, code });
 	};
 	my.checkExpire = function(){
-		var now = new Date();
-		var d = now.getDate();
-		var i, expired = [];
-		var gr;
+		let now = new Date();
+		const d = now.getDate();
+		const expired = [];
 		
 		now = now.getTime() * 0.001;
 		if(d != my.data.connectDate){
 			my.data.connectDate = d;
 			my.data.playTime = 0;
 		}
-		for(i in my.box){
+		for(const i in my.box){
 			if(!my.box[i]){
 				delete my.box[i];
 				continue;
 			}
 			if(!my.box[i].expire) continue;
 			if(my.box[i].expire < now){
-				gr = SHOP[i].group;
+				let gr = SHOP[i].group;
 				
 				if(gr.substr(0, 3) == "BDG") gr = "BDG";
 				if(my.equip[gr] == i) delete my.equip[gr];
@@ -428,20 +427,20 @@ exports.Client = function(socket, profile, sid){
 		}
 	};
 	my.refresh = function(){
-		var R = new Lizard.Tail();
+		const R = new Lizard.Tail();
 		
 		if(my.guest){
 			my.equip = {};
 			my.enhance = {};
-			my.data = new exports.Data();
+			my.data = new KKuTu.Data();
 			my.data.enhance = {};
 			my.money = 0;
 			my.friends = {};
 			
 			R.go({ result: 200 });
-		}else DB.users.findOne([ '_id', my.id ]).on(function($user){
-			var first = !$user;
-			var black = first ? "" : $user.black;
+		}else DB.users.findOne([ '_id', my.id ]).on(($user) => {
+			const first = !$user;
+			let black = first ? "" : $user.black;
 			/* Enhanced User Block System [S] */
 			const blockedUntil = (first || !$user.blockedUntil) ? null : $user.blockedUntil;
 			/* Enhanced User Block System [E] */
@@ -456,13 +455,13 @@ exports.Client = function(socket, profile, sid){
 			my.exordial = $user.exordial || "";
 			my.equip = $user.equip || {};
 			my.box = $user.box || {};
-			my.data = new exports.Data($user.kkutu);
+			my.data = new KKuTu.Data($user.kkutu);
 			my.enhance = my.data.enhance || {};
 			my.money = Number($user.money);
 			my.friends = $user.friends || {};
 			if(first){
 				my.flush();
-				DB.users.update([ '_id', my.id ]).set([ 'nickname', my.nickname || "별명 미지정" ]).on(function($body){
+				DB.users.update([ '_id', my.id ]).set([ 'nickname', my.nickname || "별명 미지정" ]).on(($body) => {
 					// TODO: 처리
 					if(!my.nickname) JLog.warn(`OAuth로부터 별명을 받아오지 못한 유저가 있습니다. #${my.id}`);
 				});
@@ -472,17 +471,17 @@ exports.Client = function(socket, profile, sid){
 			}
 			/* Enhanced User Block System [S] */
 			if(black){
-				if(blockedUntil) R.go({ result: 444, black: black, blockedUntil: blockedUntil });
-				else R.go({ result: 444, black: black });
+				if(blockedUntil) R.go({ result: 444, black, blockedUntil });
+				else R.go({ result: 444, black });
 			}
 			/* Enhanced User Block System [E] */
-			else if(Cluster.isMaster && $user.server) R.go({ result: 409, black: $user.server });
+			else if(Cluster.isPrimary && $user.server) R.go({ result: 409, black: $user.server });
 			else R.go({ result: 200 });
 		});
 		return R;
 	};
 	my.flush = function(box, equip, friends){
-		var R = new Lizard.Tail();
+		const R = new Lizard.Tail();
 		
 		if(my.guest){
 			R.go({ id: my.id, prev: 0 });
@@ -495,9 +494,9 @@ exports.Client = function(socket, profile, sid){
 			box ? [ 'box', my.box ] : undefined,
 			equip ? [ 'equip', my.equip ] : undefined,
 			friends ? [ 'friends', my.friends ] : undefined
-		).on(function(__res){
-			DB.redis.getGlobal(my.id).then(function(_res){
-				DB.redis.putGlobal(my.id, my.data.score).then(function(res){
+		).on((__res) => {
+			DB.redis.getGlobal(my.id).then((_res) => {
+				DB.redis.putGlobal(my.id, my.data.score).then((res) => {
 					JLog.log(`FLUSHED [${my.id}] PTS=${my.data.score} MNY=${my.money}`);
 					R.go({ id: my.id, prev: _res });
 				});
@@ -507,16 +506,15 @@ exports.Client = function(socket, profile, sid){
 	};
 	my.invokeWordPiece = function(text, coef){
 		if(!my.game.wpc) return;
-		var v;
 		
 		if(Math.random() <= 0.04 * coef){
-			v = text.charAt(Math.floor(Math.random() * text.length));
+			const v = text.charAt(Math.floor(Math.random() * text.length));
 			if(!v.match(/[a-z가-힣]/)) return;
 			my.game.wpc.push(v);
 		}
 	};
 	my.enter = function(room, spec, pass){
-		var $room, i;
+		let $room;
 		
 		if(my.place){
 			my.send('roomStuck');
@@ -527,10 +525,10 @@ exports.Client = function(socket, profile, sid){
 			$room = ROOM[room.id];
 			
 			if(!$room){
-				if(Cluster.isMaster){
-					for(i in CHAN) CHAN[i].send({ type: "room-invalid", room: room });
+				if(Cluster.isPrimary){
+					for(const i in CHAN) CHAN[i].send({ type: "room-invalid", room });
 				}else{
-					process.send({ type: "room-invalid", room: room });
+					process.send({ type: "room-invalid", room });
 				}
 				return my.sendError(430, room.id);
 			}
@@ -547,10 +545,10 @@ exports.Client = function(socket, profile, sid){
 			if($room.players.indexOf(my.id) != -1){
 				return my.sendError(409);
 			}
-			if(Cluster.isMaster){
+			if(Cluster.isPrimary){
 				if(!CHAN[$room.channel]) return my.sendError(430, room.id);
 				my.send('preRoom', { id: $room.id, pw: room.password, channel: $room.channel });
-				CHAN[$room.channel].send({ type: "room-reserve", session: sid, room: room, spec: spec, pass: pass });
+				CHAN[$room.channel].send({ type: "room-reserve", session: sid, room, spec, pass });
 				
 				$room = undefined;
 			}else{
@@ -575,14 +573,14 @@ exports.Client = function(socket, profile, sid){
 				4. 일꾼이 만들었다고 마스터에게 알린다.
 				5. 마스터가 방 정보를 반영한다.
 			*/
-			if(Cluster.isMaster){
-				var av = getFreeChannel();
+			if(Cluster.isPrimary){
+				const av = getFreeChannel();
 				
 				if(!CHAN[av]) return my.sendError(430);
 				room.id = _rid;
 				room._create = true;
 				my.send('preRoom', { id: _rid, channel: av });
-				CHAN[av].send({ type: "room-reserve", create: true, session: sid, room: room });
+				CHAN[av].send({ type: "room-reserve", create: true, session: sid, room });
 				
 				do{
 					if(++_rid > 999) _rid = 100;
@@ -595,7 +593,7 @@ exports.Client = function(socket, profile, sid){
 				if(my.place != 0){
 					my.sendError(409);
 				}
-				$room = new exports.Room(room, getFreeChannel());
+				$room = new KKuTu.Room(room, getFreeChannel());
 				
 				process.send({ type: "room-new", target: my.id, room: $room.getData() });
 				ROOM[$room.id] = $room;
@@ -608,7 +606,7 @@ exports.Client = function(socket, profile, sid){
 		}
 	};
 	my.leave = function(kickVote){
-		var $room = ROOM[my.place];
+		const $room = ROOM[my.place];
 		
 		if(my.subPlace){
 			my.pracRoom.go(my);
@@ -619,7 +617,7 @@ exports.Client = function(socket, profile, sid){
 		if($room) $room.go(my, kickVote);
 	};
 	my.setForm = function(mode){
-		var $room = ROOM[my.place];
+		const $room = ROOM[my.place];
 		
 		if(!$room) return;
 		
@@ -632,29 +630,27 @@ exports.Client = function(socket, profile, sid){
 		my.publish('user', my.getData());
 	};
 	my.kick = function(target, kickVote){
-		var $room = ROOM[my.place];
-		var i, $c;
-		var len;
+		const $room = ROOM[my.place];
 		
 		if(!$room) return;
-		len = $room.players.length;
+		let len = $room.players.length;
 		
 		if(target == null){ // 로봇 (이 경우 kickVote는 로봇의 식별자)
 			$room.removeAI(kickVote);
 			return;
 		}
-		for(i in $room.players){
+		for(const i in $room.players){
 			if($room.players[i].robot) len--;
 		}
-		if(len < 4) kickVote = { target: target, Y: 1, N: 0 };
+		if(len < 4) kickVote = { target, Y: 1, N: 0 };
 		if(kickVote){
 			$room.kicked.push(target);
 			$room.kickVote = null;
 			if(DIC[target]) DIC[target].leave(kickVote);
 		}else{
-			$room.kickVote = { target: target, Y: 1, N: 0, list: [] };
-			for(i in $room.players){
-				$c = DIC[$room.players[i]];
+			$room.kickVote = { target, Y: 1, N: 0, list: [] };
+			for(const i in $room.players){
+				const $c = DIC[$room.players[i]];
 				if(!$c) continue;
 				if($c.id == $room.master) continue;
 				
@@ -664,12 +660,11 @@ exports.Client = function(socket, profile, sid){
 		}
 	};
 	my.kickVote = function(client, agree){
-		var $room = ROOM[client.place];
-		var $m;
+		const $room = ROOM[client.place];
 		
 		if(!$room) return;
 		
-		$m = DIC[$room.master];
+		const $m = DIC[$room.master];
 		if($room.kickVote){
 			$room.kickVote[agree ? 'Y' : 'N']++;
 			if($room.kickVote.list.push(client.id) >= $room.players.length - 2){
@@ -686,7 +681,7 @@ exports.Client = function(socket, profile, sid){
 		clearTimeout(client.kickTimer);
 	};
 	my.toggle = function(){
-		var $room = ROOM[my.place];
+		const $room = ROOM[my.place];
 		
 		if(!$room) return;
 		if($room.master == my.id) return;
@@ -696,7 +691,7 @@ exports.Client = function(socket, profile, sid){
 		my.publish('user', my.getData());
 	};
 	my.start = function(){
-		var $room = ROOM[my.place];
+		const $room = ROOM[my.place];
 		
 		if(!$room) return;
 		if($room.master != my.id) return;
@@ -705,9 +700,8 @@ exports.Client = function(socket, profile, sid){
 		$room.ready();
 	};
 	my.practice = function(level){
-		var $room = ROOM[my.place];
-		var ud;
-		var pr;
+		const $room = ROOM[my.place];
+		let pr;
 		
 		if(!$room) return;
 		if(my.subPlace) return;
@@ -715,11 +709,11 @@ exports.Client = function(socket, profile, sid){
 		
 		my.team = 0;
 		my.ready = false;
-		ud = my.getData();
-		my.pracRoom = new exports.Room($room.getData());
+		const ud = my.getData();
+		my.pracRoom = new KKuTu.Room($room.getData());
 		my.pracRoom.id = $room.id + 1000;
 		ud.game.practice = my.pracRoom.id;
-		if(pr = $room.preReady()) return my.sendError(pr);
+		if((pr = $room.preReady())) return my.sendError(pr);
 		my.publish('user', ud);
 		my.pracRoom.time /= my.pracRoom.rule.time;
 		my.pracRoom.limit = 1;
@@ -731,13 +725,13 @@ exports.Client = function(socket, profile, sid){
 		my.pracRoom.game.hum = 1;
 	};
 	my.setRoom = function(room){
-		var $room = ROOM[my.place];
+		const $room = ROOM[my.place];
 		
 		if($room){
 			if(!$room.gaming){
 				if($room.master == my.id){
 					$room.set(room);
-					exports.publish('room', { target: my.id, room: $room.getData(), modify: true }, room.password);
+					KKuTu.publish('room', { target: my.id, room: $room.getData(), modify: true }, room.password);
 					// if(Cluster.isWorker) process.send({
 					// 	type: "room-setting",
 					// 	data: { target: my.id, room: $room.getData(), modify: true }
@@ -758,39 +752,36 @@ exports.Client = function(socket, profile, sid){
 		}
 	};
 	my.applyEquipOptions = function(rw){
-		var $obj;
-		var i, j;
-		var pm = rw.playTime / 60000;
+		const pm = rw.playTime / 60000;
 		
 		rw._score = Math.round(rw.score);
 		rw._money = Math.round(rw.money);
 		rw._blog = [];
 		my.checkExpire();
-		for(i in my.equip){
-			$obj = SHOP[my.equip[i]];
-			var exOpt = ((my.enhance || {})[my.equip[i]]) || {};
-			var optValue;
+		for(const i in my.equip){
+			const $obj = SHOP[my.equip[i]];
+			const exOpt = ((my.enhance || {})[my.equip[i]]) || {};
 			if(!$obj) continue;
 			if(!$obj.options) continue;
-			for(j in $obj.options){
+			for(const j in $obj.options){
 				if(j == "gif") continue;
-				optValue = Number($obj.options[j] || 0) + Number(exOpt[j] || 0);
+				const optValue = Number($obj.options[j] || 0) + Number(exOpt[j] || 0);
 				if(j == "gEXP") rw.score += rw._score * optValue;
 				else if(j == "hEXP") rw.score += optValue * pm;
 				else if(j == "gMNY") rw.money += rw._money * optValue;
 				else if(j == "hMNY") rw.money += optValue * pm;
 				else continue;
-				rw._blog.push("q" + j + optValue);
+				rw._blog.push(`q${j  }${optValue}`);
 			}
 		}
 		if(rw.together && my.okgCount > 0){
-			i = 0.05 * my.okgCount;
-			j = 0.05 * my.okgCount;
+			const i = 0.05 * my.okgCount;
+			const j = 0.05 * my.okgCount;
 			
 			rw.score += rw._score * i;
 			rw.money += rw._money * j;
-			rw._blog.push("kgEXP" + i);
-			rw._blog.push("kgMNY" + j);
+			rw._blog.push(`kgEXP${i}`);
+			rw._blog.push(`kgMNY${j}`);
 		}
 		rw.score = Math.round(rw.score);
 		rw.money = Math.round(rw.money);
@@ -800,11 +791,11 @@ exports.Client = function(socket, profile, sid){
 		if(my.box[k]) my.box[k] += q;
 		else my.box[k] = q;
 		
-		my.send('obtain', { key: k, q: q });
+		my.send('obtain', { key: k, q });
 		if(flush) my.flush(true);
 	};
 	my.addFriend = function(id){
-		var fd = DIC[id];
+		const fd = DIC[id];
 		
 		if(!fd) return;
 		my.friends[id] = fd.profile.title || fd.profile.name;
@@ -812,10 +803,10 @@ exports.Client = function(socket, profile, sid){
 		my.send('friendEdit', { friends: my.friends });
 	};
 	my.removeFriend = function(id){
-		DB.users.findOne([ '_id', id ]).limit([ 'friends', true ]).on(function($doc){
+		DB.users.findOne([ '_id', id ]).limit([ 'friends', true ]).on(($doc) => {
 			if(!$doc) return;
 			
-			var f = $doc.friends;
+			const f = $doc.friends;
 			
 			delete f[my.id];
 			DB.users.update([ '_id', id ]).set([ 'friends', f ]).on();
@@ -825,8 +816,8 @@ exports.Client = function(socket, profile, sid){
 		my.send('friendEdit', { friends: my.friends });
 	};
 };
-exports.Room = function(room, channel){
-	var my = this;
+KKuTu.Room = function(room, channel){
+	const my = this;
 	
 	my.id = room.id || _rid;
 	my.channel = channel;
@@ -841,13 +832,13 @@ exports.Room = function(room, channel){
 	my.game = {};
 	
 	my.getData = function(){
-		var i, readies = {};
-		var pls = [];
-		var seq = my.game.seq ? my.game.seq.map(filterRobot) : [];
-		var o;
+		const readies = {};
+		const pls = [];
+		const seq = my.game.seq ? my.game.seq.map(filterRobot) : [];
+		let o;
 		
-		for(i in my.players){
-			if(o = DIC[my.players[i]]){
+		for(const i in my.players){
+			if((o = DIC[my.players[i]])){
 				readies[my.players[i]] = {
 					r: o.ready || o.game.ready,
 					f: o.form || o.game.form,
@@ -867,12 +858,12 @@ exports.Room = function(room, channel){
 			time: my.time,
 			master: my.master,
 			players: pls,
-			readies: readies,
+			readies,
 			gaming: my.gaming,
 			game: {
 				round: my.game.round,
 				turn: my.game.turn,
-				seq: seq,
+				seq,
 				title: my.game.title,
 				mission: my.game.mission
 			},
@@ -890,13 +881,11 @@ exports.Room = function(room, channel){
 		if(!my.rule.ai){
 			return caller.sendError(415);
 		}
-		my.players.push(new exports.Robot(null, my.id, 2));
+		my.players.push(new KKuTu.Robot(null, my.id, 2));
 		my.export();
 	};
 	my.setAI = function(target, level, team){
-		var i;
-		
-		for(i in my.players){
+		for(const i in my.players){
 			if(!my.players[i]) continue;
 			if(!my.players[i].robot) continue;
 			if(my.players[i].id == target){
@@ -909,14 +898,12 @@ exports.Room = function(room, channel){
 		return false;
 	};
 	my.removeAI = function(target, noEx){
-		var i, j;
-		
-		for(i in my.players){
+		for(const i in my.players){
 			if(!my.players[i]) continue;
 			if(!my.players[i].robot) continue;
 			if(!target || my.players[i].id == target){
 				if(my.gaming){
-					j = my.game.seq.indexOf(my.players[i]);
+					const j = my.game.seq.indexOf(my.players[i]);
 					if(j != -1) my.game.seq.splice(j, 1);
 				}
 				my.players.splice(i, 1);
@@ -954,7 +941,7 @@ exports.Room = function(room, channel){
 	};
 	my.spectate = function(client, password){
 		if(!my.practice) client.place = my.id;
-		var len = my.players.push(client.id);
+		const len = my.players.push(client.id);
 		
 		if(Cluster.isWorker){
 			client.ready = false;
@@ -975,9 +962,8 @@ exports.Room = function(room, channel){
 		}
 	};
 	my.go = function(client, kickVote){
-		var x = my.players.indexOf(client.id);
-		var me;
-		var prevPlace = client.place;
+		let x = my.players.indexOf(client.id);
+		const prevPlace = client.place;
 		
 		if(x == -1){
 			client.place = 0;
@@ -999,7 +985,7 @@ exports.Room = function(room, channel){
 						my.game.seq.splice(x, 1);
 						my.roundEnd();
 					}else{
-						me = my.game.turn == x;
+						const me = my.game.turn == x;
 						if(me && my.rule.ewq){
 							clearTimeout(my.game._rrt);
 							my.game.loading = false;
@@ -1030,7 +1016,7 @@ exports.Room = function(room, channel){
 		
 		if(Cluster.isWorker){
 			if(!my.practice){
-				var isRoomRemoved = !ROOM.hasOwnProperty(my.id);
+				const isRoomRemoved = !Object.hasOwn(ROOM, my.id);
 				client.socket.close();
 				process.send({ type: "room-go", target: client.id, id: my.id, removed: isRoomRemoved });
 				// process.send({ type: "room-leave", data: { id: my.id, target: client.id, removed: isRoomRemoved } });
@@ -1053,7 +1039,7 @@ exports.Room = function(room, channel){
 		}
 	};
 	my.set = function(room){
-		var i, k, ijc, ij;
+		let ijc;
 		
 		my.title = room.title;
 		my.password = room.password;
@@ -1063,33 +1049,35 @@ exports.Room = function(room, channel){
 		my.round = Math.round(room.round);
 		my.time = room.time * my.rule.time;
 		if(room.opts && my.opts){
-			for(i in Const.OPTIONS){
-				k = Const.OPTIONS[i].name.toLowerCase();
+			for(const i in Const.OPTIONS){
+				const k = Const.OPTIONS[i].name.toLowerCase();
 				my.opts[k] = room.opts[k] && my.rule.opts.includes(i);
 			}
-			if(ijc = my.rule.opts.includes("ijp")){
-				ij = Const[`${my.rule.lang.toUpperCase()}_IJP`];
-				my.opts.injpick = (Array.isArray(room.opts.injpick) ? room.opts.injpick : []).filter(function(item){ return ij.includes(item); });
+			if(my.rule.opts.includes("ijp")){
+				const ij = Const[`${my.rule.lang.toUpperCase()}_IJP`];
+				my.opts.injpick = (Array.isArray(room.opts.injpick) ? room.opts.injpick : []).filter((item) => ij.includes(item));
 			}else my.opts.injpick = [];
 		}
 		if(!my.rule.ai){
 			while(my.removeAI(false, true));
 		}
-		for(i in my.players){
+		for(const i in my.players){
 			if(DIC[my.players[i]]) DIC[my.players[i]].ready = false;
 		}
 	};
 	my.preReady = function(teams){
-		var i, j, t = 0, l = 0;
-		var avTeam = [];
+		let j;
+		let t = 0;
+		let l = 0;
+		const avTeam = [];
 		
 		// 팀 검사
 		if(teams){
 			if(teams[0].length){
 				if(teams[1].length > 1 || teams[2].length > 1 || teams[3].length > 1 || teams[4].length > 1) return 418;
 			}else{
-				for(i=1; i<5; i++){
-					if(j = teams[i].length){
+				for(let i=1; i<5; i++){
+					if((j = teams[i].length)){
 						if(t){
 							if(t != j) return 418;
 						}else t = j;
@@ -1106,25 +1094,21 @@ exports.Room = function(room, channel){
 		if(my.rule.opts.includes("ijp")){
 			if(!my.opts.injpick) return 400;
 			if(!my.opts.injpick.length) return 413;
-			if(!my.opts.injpick.every(function(item){
-				return !Const.IJP_EXCEPT.includes(item);
-			})) return 414;
+			if(!my.opts.injpick.every((item) => !Const.IJP_EXCEPT.includes(item))) return 414;
 		}
 		return false;
 	};
 	my.drawingCanvas = function(msg, userid) { //msg -> Message, userid -> sender ID
 		if(my.game.painter == userid) { // verify this data sended by painter
 			let diffed = true;
-			let diff;
-			let diffResult;
 
 			// { type: "drawingCanvas", diffed: Boolean, data: String }
 			if (msg.diffed) {
 				try {
-					diff = differ.patch_fromText(msg.data);
-					diffResult = differ.patch_apply(diff, my.game.fullImageString);
+					const diff = differ.patch_fromText(msg.data);
+					const diffResult = differ.patch_apply(diff, my.game.fullImageString);
 
-					if(Array.isArray(diffResult[1]) && diffResult[1].every(function(v){ return v === true; })) {
+					if(Array.isArray(diffResult[1]) && diffResult[1].every((v) => v === true)) {
 						my.game.fullImageString = diffResult[0];
 					} else {
 						my.byMaster('diffNotValid', {}, true);
@@ -1146,10 +1130,10 @@ exports.Room = function(room, channel){
 		if(my.game.painter != userid) return;
 		if(!msg) return;
 
-		var phase = msg.phase;
+		const phase = msg.phase;
 		if([ 'start', 'move', 'end', 'clear' ].indexOf(phase) == -1) return;
 
-		var sender = DIC[userid];
+		const sender = DIC[userid];
 		if(sender){
 			if(sender._strokeWindowAt === undefined){
 				sender._strokeWindowAt = Date.now();
@@ -1176,22 +1160,23 @@ exports.Room = function(room, channel){
 
 		if(!isFinite(msg.x) || !isFinite(msg.y)) return;
 
-		var payload = {
-			phase: phase,
+		const payload = {
+			phase,
 			x: Number(msg.x),
 			y: Number(msg.y),
-			color: ((msg.color || '#000000') + '').slice(0, 24),
+			color: (`${msg.color || '#000000'  }`).slice(0, 24),
 			width: Math.max(1, Math.min(60, Number(msg.width) || 1))
 		};
 
-		for(var i in DIC){
+		for(const i in DIC){
 			if(DIC[i].place == my.id && i != userid) DIC[i].send('drawStroke', payload);
 		}
 	};
 	my.ready = function(){
-		var i, all = true;
-		var len = 0;
-		var teams = [ [], [], [], [], [] ];
+		let i;
+		let all = true;
+		let len = 0;
+		const teams = [ [], [], [], [], [] ];
 		
 		for(i in my.players){
 			if(my.players[i].robot){
@@ -1213,15 +1198,16 @@ exports.Room = function(room, channel){
 		}
 		if(!DIC[my.master]) return;
 		if(len < 2) return DIC[my.master].sendError(411);
-		if(i = my.preReady(teams)) return DIC[my.master].sendError(i);
+		if((i = my.preReady(teams))) return DIC[my.master].sendError(i);
 		if(all){
 			my._teams = teams;
 			my.start();
 		}else DIC[my.master].sendError(412);
 	};
 	my.start = function(pracLevel){
-		var i, j, o, hum = 0;
-		var now = (new Date()).getTime();
+		let o;
+		let hum = 0;
+		const now = (new Date()).getTime();
 		
 		my.gaming = true;
 		my.game.late = true;
@@ -1230,10 +1216,10 @@ exports.Room = function(room, channel){
 		my.game.seq = [];
 		my.game.robots = [];
 		if(my.practice){
-			my.game.robots.push(o = new exports.Robot(my.master, my.id, pracLevel));
+			my.game.robots.push(o = new KKuTu.Robot(my.master, my.id, pracLevel));
 			my.game.seq.push(o, my.master);
 		}else{
-			for(i in my.players){
+			for(const i in my.players){
 				if(my.players[i].robot){
 					my.game.robots.push(my.players[i]);
 				}else{
@@ -1245,10 +1231,10 @@ exports.Room = function(room, channel){
 			}
 			if(my._avTeam){
 				o = my.game.seq.length;
-				j = my._avTeam.length;
+				const j = my._avTeam.length;
 				my.game.seq = [];
-				for(i=0; i<o; i++){
-					var v = my._teams[my._avTeam[i % j]].shift();
+				for(let i=0; i<o; i++){
+					const v = my._teams[my._avTeam[i % j]].shift();
 					
 					if(!v) continue;
 					my.game.seq[i] = v;
@@ -1258,7 +1244,7 @@ exports.Room = function(room, channel){
 			}
 		}
 		my.game.mission = null;
-		for(i in my.game.seq){
+		for(const i in my.game.seq){
 			o = DIC[my.game.seq[i]] || my.game.seq[i];
 			if(!o) continue;
 			if(!o.game) continue;
@@ -1271,7 +1257,7 @@ exports.Room = function(room, channel){
 			o.game.wpc = [];
 		}
 		my.game.hum = hum;
-		my.getTitle().then(function(title){
+		my.getTitle().then((title) => {
 			my.game.title = title;
 			my.export();
 			setTimeout(my.roundReady, 2000);
@@ -1315,15 +1301,14 @@ exports.Room = function(room, channel){
 		clearTimeout(my.game.qTimer);
 	};
 	my.roundEnd = function(data){
-		var i, o, rw;
-		var res = [];
-		var users = {};
-		var rl;
-		var pv = -1;
-		var suv = [];
-		var teams = [ null, [], [], [], [] ];
-		var sumScore = 0;
-		var now = (new Date()).getTime();	
+		let i, o;
+		const res = [];
+		const users = {};
+		let pv = -1;
+		let suv = [];
+		const teams = [ null, [], [], [], [] ];
+		let sumScore = 0;
+		const now = (new Date()).getTime();	
 		
 		my.interrupt();
 		for(i in my.players){
@@ -1346,15 +1331,15 @@ exports.Room = function(room, channel){
 				if(o.game.team) teams[o.game.team].push(o.game.score);
 			}else if(o.team) teams[o.team].push(o.game.score);
 		}
-		for(i=1; i<5; i++) if(o = teams[i].length) teams[i] = [ o, teams[i].reduce(function(p, item){ return p + item; }, 0) ];
+		for(i=1; i<5; i++) if((o = teams[i].length)) teams[i] = [ o, teams[i].reduce((p, item) => p + item, 0) ];
 		for(i in my.game.seq){
 			o = DIC[my.game.seq[i]];
 			if(!o) continue;
 			sumScore += o.game.score;
 			res.push({ id: o.id, score: o.team ? teams[o.team][1] : o.game.score, dim: o.team ? teams[o.team][0] : 1 });
 		}
-		res.sort(function(a, b){ return b.score - a.score; });
-		rl = res.length;
+		res.sort((a, b) => b.score - a.score);
+		const rl = res.length;
 		
 		for(i in res){
 			o = DIC[res[i].id];
@@ -1364,11 +1349,11 @@ exports.Room = function(room, channel){
 				res[i].rank = Number(i);
 			}
 			pv = res[i].score;
-			rw = getRewards(my.mode, o.game.score / res[i].dim, o.game.bonus, res[i].rank, rl, sumScore);
+			const rw = getRewards(my.mode, o.game.score / res[i].dim, o.game.bonus, res[i].rank, rl, sumScore);
 			rw.playTime = now - o.playAt;
 			o.applyEquipOptions(rw); // 착용 아이템 보너스 적용
 			if(rw.together){
-				if(o.game.wpc) o.game.wpc.forEach(function(item){ o.obtain("$WPC" + item, 1); }); // 글자 조각 획득 처리
+				if(o.game.wpc) o.game.wpc.forEach((item) => { o.obtain(`$WPC${item}`, 1); }); // 글자 조각 획득 처리
 				o.onOKG(rw.playTime);
 			}
 			res[i].reward = rw;
@@ -1384,29 +1369,28 @@ exports.Room = function(room, channel){
 			
 			suv.push(o.flush(true));
 		}
-		Lizard.all(suv).then(function(uds){
-			var o = {};
+		Lizard.all(suv).then((uds) => {
+			const o = {};
 			
 			suv = [];
 			for(i in uds){
 				o[uds[i].id] = { prev: uds[i].prev };
 				suv.push(DB.redis.getSurround(uds[i].id));
 			}
-			Lizard.all(suv).then(function(ranks){
-				var i, j;
+			Lizard.all(suv).then((ranks) => {
 				
-				for(i in ranks){
+				for(const i in ranks){
 					if(!o[ranks[i].target]) continue;
 					
 					o[ranks[i].target].list = ranks[i].data;
 				}
-				my.byMaster('roundEnd', { result: res, users: users, ranks: o, data: data }, true);
+				my.byMaster('roundEnd', { result: res, users, ranks: o, data }, true);
 				if(Cluster.isWorker){
 					// process.send({ type: "game-end", data: { id: my.id, result: res, users: users, ranks: o, data: data } });
 					if(UseDiscordWebhook){ // dcwh
 						try{
 							// roomid, 순위, player count
-							DCWH.SendWebhookOnGameEnd(my.id, res.map(function(item){ return item.id; }), res.length); // TODO - my.id -> 1100고치기 - ...? 간헐적으로 된다?
+							DCWH.SendWebhookOnGameEnd(my.id, res.map((item) => item.id), res.length); // TODO - my.id -> 1100고치기 - ...? 간헐적으로 된다?
 						}catch(error){
 							JLog.warn(`Failed to send Discord webhook on game-end: ${error}`);
 						}
@@ -1424,8 +1408,8 @@ exports.Room = function(room, channel){
 		if(DIC[my.master]) DIC[my.master].publish(type, data, nob);
 	};
 	my.export = function(target, kickVote, spec){
-		var obj = { room: my.getData() };
-		var i, o;
+		const obj = { room: my.getData() };
+		let o;
 		
 		if(!my.rule) return;
 		if(target) obj.target = target;
@@ -1442,14 +1426,14 @@ exports.Room = function(room, channel){
 				obj.means = my.game.means;
 			}
 			obj.spec = {};
-			for(i in my.game.seq){
-				if(o = DIC[my.game.seq[i]]) obj.spec[o.id] = o.game.score;
+			for(const i in my.game.seq){
+				if((o = DIC[my.game.seq[i]])) obj.spec[o.id] = o.game.score;
 			}
 		}
 		if(my.practice){
 			if(DIC[my.master || target]) DIC[my.master || target].send('room', obj);
 		}else{
-			exports.publish('room', obj, my.password);
+			KKuTu.publish('room', obj, my.password);
 		}
 	};
 	my.turnStart = function(force){
@@ -1501,38 +1485,37 @@ exports.Room = function(room, channel){
 		return my.route("getTitle");
 	};
 	my.route = my.routeSync = function(func, ...args){
-		var cf;
+		let cf;
 		
 		if(!(cf = my.checkRoute(func))) return;
 		return cf.apply(my, args);
 	};
 	my.checkRoute = function(func){
-		var c;
+		let c;
 		
-		if(!my.rule) return JLog.warn("Unknown mode: " + my.mode), false;
-		if(!(c = Rule[my.rule.rule])) return JLog.warn("Unknown rule: " + my.rule.rule), false;
-		if(!c[func]) return JLog.warn("Unknown function: " + func), false;
+		if(!my.rule) return JLog.warn(`Unknown mode: ${my.mode}`), false;
+		if(!(c = Rule[my.rule.rule])) return JLog.warn(`Unknown rule: ${my.rule.rule}`), false;
+		if(!c[func]) return JLog.warn(`Unknown function: ${func}`), false;
 		return c[func];
 	};
 	my.set(room);
 };
 function getFreeChannel(){
-	var i, list = {};
+	const list = {};
 	
-	if(Cluster.isMaster){
-		var mk = null;
-		var c;
+	if(Cluster.isPrimary){
+		let mk = null;
 		
-		for(i in CHAN){
+		for(const i in CHAN){
 			// if(CHAN[i].isDead()) continue;
 			list[i] = 0;
 		}
-		for(i in ROOM){
-			c = ROOM[i].channel;
-			if(list.hasOwnProperty(c)) list[c]++;
+		for(const i in ROOM){
+			const c = ROOM[i].channel;
+			if(Object.hasOwn(list, c)) list[c]++;
 		}
 		// 방이 가장 적은 채널을 고른다.
-		for(i in list){
+		for(const i in list){
 			if(mk === null || list[i] < list[mk]) mk = i;
 		}
 		return Number(mk === null ? 1 : mk);
@@ -1541,24 +1524,25 @@ function getFreeChannel(){
 	}
 }
 function getGuestName(sid){
-	var i, len = sid.length, res = 0;
+	const len = sid.length;
+	let res = 0;
 	
-	for(i=0; i<len; i++){
+	for(let i=0; i<len; i++){
 		res += sid.charCodeAt(i) * (i+1);
 	}
-	return "GUEST" + (1000 + (res % 9000));
+	return `GUEST${1000 + (res % 9000)}`;
 }
 function shuffle(arr){
-	var i, r = [];
+	const r = [];
 	
-	for(i in arr) r.push(arr[i]);
-	r.sort(function(a, b){ return Math.random() - 0.5; });
+	for(const i in arr) r.push(arr[i]);
+	r.sort((a, b) => Math.random() - 0.5);
 	
 	return r;
 }
 function getRewards(mode, score, bonus, rank, all, ss){
-	var rw = { score: 0, money: 0 };
-	var sr = score / ss;
+	const rw = { score: 0, money: 0 };
+	const sr = score / ss;
 	
 	// all은 1~8
 	// rank는 0~7

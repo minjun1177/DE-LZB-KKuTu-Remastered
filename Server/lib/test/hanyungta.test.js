@@ -1,9 +1,10 @@
 // 한영타(HanYungTa) 특수규칙 테스트
 // 실행: cd Server/lib && node --test test/
-const test = require('node:test');
-const assert = require('node:assert');
-const Const = require('../const');
-const Classic = require('../Game/games/classic');
+import test from 'node:test';
+import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
+import * as Const from '../const.js';
+import * as Classic from '../Game/games/classic.js';
 
 // submit()이 사전에서 조회한 단어를 반환한다. 조회 없이 끝났다면 null.
 function submitted(text, { mode = 'KSH', char, opts = { hanyungta: true }, robot = false }){
@@ -60,7 +61,7 @@ test('conversion runs before the Muuu swap', () => {
 
 test('both languages describe the option', () => {
 	for(const lang of [ 'ko_KR', 'en_US' ]){
-		const L = require(`../Web/lang/${lang}.json`);
+		const L = JSON.parse(readFileSync(new URL(`../Web/lang/${lang}.json`, import.meta.url), 'utf8'));
 		assert.ok(L.kkutu.optHanYungTa && L.kkutu.explHanYungTa, lang);
 	}
 });

@@ -1,22 +1,22 @@
-const config = require('../../sub/auth.json');
+import { Strategy } from 'passport-naver';
+import keys from '../../sub/auth.json' with { type: 'json' };
 
-module.exports.config = {
-    strategy: require('passport-naver').Strategy,
+export const config = {
+    strategy: Strategy,
     color: '#1EC800',
     fontColor: '#FFFFFF',
     vendor: 'naver',
     displayName: 'withNaver'
 }
 
-module.exports.strategyConfig = {
-    clientID: config.naver.clientID, // 보안을 위해서입니다.
-    clientSecret: config.naver.clientSecret, // 이 방법을 사용하는 것을
-    callbackURL: config.naver.callbackURL, // 적극 권장합니다.
+export const strategyConfig = {
+    clientID: keys.naver.clientID, // 보안을 위해서입니다.
+    clientSecret: keys.naver.clientSecret, // 이 방법을 사용하는 것을
+    callbackURL: keys.naver.callbackURL, // 적극 권장합니다.
     passReqToCallback: true
 }
 
-module.exports.strategy = (process, MainDB) => {
-    return (req, accessToken, refreshToken, profile, done) => {
+export const strategy = (process, MainDB) => (req, accessToken, refreshToken, profile, done) => {
         const $p = {};
 
         $p.authType = "naver";
@@ -29,4 +29,3 @@ module.exports.strategy = (process, MainDB) => {
 
         process(req, accessToken, MainDB, $p, done);
     }
-}

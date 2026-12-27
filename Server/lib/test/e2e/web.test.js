@@ -1,7 +1,7 @@
 // The web server end to end. Run: npm run test:e2e
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { ADMIN_PASSWORD, Browser, connect, startStack, until } from './harness.mjs';
+import { ADMIN_PASSWORD, Browser, connect, startStack, until } from './harness.js';
 
 describe('public mode', () => {
 	let stack;

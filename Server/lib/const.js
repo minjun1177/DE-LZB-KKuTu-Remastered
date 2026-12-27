@@ -16,24 +16,24 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var Crypto = require("crypto");
-var GLOBAL = require("./sub/global.json");
+import Crypto from 'node:crypto';
+import GLOBAL from './sub/global.json' with { type: 'json' };
 
-exports.KKUTU_MAX = 400; // 서버 최대 동시접속자 수
-exports.MAIN_PORTS = GLOBAL.MAIN_PORTS; // 운영 서버 포트
-exports.SPAM_CLEAR_DELAY = 1600; // 스팸 기록 삭제 시간 간격 (밀리초)
-exports.SPAM_ADD_DELAY = 750; // 스팸 기록 추가 시간 간격 (밀리초)
-exports.SPAM_LIMIT = 7; // 스팸으로 간주하는 입력 횟수
-exports.BLOCKED_LENGTH = 10000; // 차단 단어 길이 제한
-exports.KICK_BY_SPAM = 9; // 스팸으로 간주하여 강제퇴장 입력 횟수
-exports.MAX_OBSERVER = 4; // 관전자 최대 인원
+export const KKUTU_MAX = 400; // 서버 최대 동시접속자 수
+export const MAIN_PORTS = GLOBAL.MAIN_PORTS; // 운영 서버 포트
+export const SPAM_CLEAR_DELAY = 1600; // 스팸 기록 삭제 시간 간격 (밀리초)
+export const SPAM_ADD_DELAY = 750; // 스팸 기록 추가 시간 간격 (밀리초)
+export const SPAM_LIMIT = 7; // 스팸으로 간주하는 입력 횟수
+export const BLOCKED_LENGTH = 10000; // 차단 단어 길이 제한
+export const KICK_BY_SPAM = 9; // 스팸으로 간주하여 강제퇴장 입력 횟수
+export const MAX_OBSERVER = 4; // 관전자 최대 인원
 // Key presented when the web server connects to the game server. Only processes reading the same global.json can generate it.
-exports.WEB_SERVER_KEY = Crypto.createHmac('sha256', String(GLOBAL.PASS) + String(GLOBAL.PG_PASSWORD)).update("kkutu-web-server").digest('hex');
-exports.WAF = GLOBAL.WAF; // 웹 방화벽 사용 여부
-exports.ROOM_PORTS = GLOBAL.ROOM_PORTS; // 게임 방 서버 포트
-exports.IS_SECURED = GLOBAL.IS_SECURED; // SSL 사용 여부
-exports.SSL_OPTIONS = GLOBAL.SSL_OPTIONS; // SSL 옵션
-exports.OPTIONS = {
+export const WEB_SERVER_KEY = Crypto.createHmac('sha256', String(GLOBAL.PASS) + String(GLOBAL.PG_PASSWORD)).update("kkutu-web-server").digest('hex');
+export const WAF = GLOBAL.WAF; // 웹 방화벽 사용 여부
+export const ROOM_PORTS = GLOBAL.ROOM_PORTS; // 게임 방 서버 포트
+export const IS_SECURED = GLOBAL.IS_SECURED; // SSL 사용 여부
+export const SSL_OPTIONS = GLOBAL.SSL_OPTIONS; // SSL 옵션
+export const OPTIONS = {
 	'man': { name: "Manner" },
 	'ext': { name: "Injeong" },
 	'mis': { name: "Mission" },
@@ -58,13 +58,13 @@ exports.OPTIONS = {
 	'muu': { name: "Muuu" },
 	'hyt': { name: "HanYungTa"}
 }; // 특수규칙 옵션
-exports.MOREMI_PART = [ 'back', 'eye', 'mouth', 'shoes', 'clothes', 'head', 'lhand', 'rhand', 'front' ];
-exports.CATEGORIES = [ "all", "spec", "skin", "badge", "head", "eye", "mouth", "clothes", "hs", "back" ];
-exports.AVAIL_EQUIP = [
+export const MOREMI_PART = [ 'back', 'eye', 'mouth', 'shoes', 'clothes', 'head', 'lhand', 'rhand', 'front' ];
+export const CATEGORIES = [ "all", "spec", "skin", "badge", "head", "eye", "mouth", "clothes", "hs", "back" ];
+export const AVAIL_EQUIP = [
 	"NIK", "BDG1", "BDG2", "BDG3", "BDG4",
 	"Mhead", "Meye", "Mmouth", "Mhand", "Mclothes", "Mshoes", "Mback"
 ];
-exports.GROUPS = {
+export const GROUPS = {
 	'spec': [ "PIX", "PIY", "PIZ", "CNS" ],
 	'skin': [ "NIK" ],
 	'badge': [ "BDG1", "BDG2", "BDG3", "BDG4" ],
@@ -78,7 +78,7 @@ exports.GROUPS = {
 /**
  * @TODO 비사전의 무언가 제한
  */
-exports.RULE = { // 규칙
+export const RULE = { // 규칙
 /*
 	유형: { lang: 언어,
 		rule: 이름,
@@ -219,23 +219,23 @@ exports.RULE = { // 규칙
 		ewq: true
 	}
 };
-exports.getPreScore = function(text, chain, tr){
+export function getPreScore(text, chain, tr){
 	return 2 * (Math.pow(5 + 7 * (text || "").length, 0.74) + 0.88 * (chain || []).length) * ( 0.5 + 0.5 * tr );
-};
-exports.getPenalty = function(chain, score){
+}
+export function getPenalty(chain, score){
 	return -1 * Math.round(Math.min(10 + (chain || []).length * 2.1 + score * 0.15, score));
-};
-exports.GAME_TYPE = Object.keys(exports.RULE);
-exports.EXAMPLE_TITLE = {
+}
+export const GAME_TYPE = Object.keys(RULE);
+export const EXAMPLE_TITLE = {
 	'ko': "가나다라마바사아자차",
 	'en': "abcdefghij"
 };
-exports.INIT_SOUNDS = [ "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ", "○" ];
-exports.MISSION_ko = [ "가", "나", "다", "라", "마", "바", "사", "아", "자", "차", "카", "타", "파", "하" ];
-exports.EZ_MISSION_ko = [ "이", "기", "자", "도", "지", "사", "리", "스", "트", "법" ]; // TODO - Add easy missions - OK
-exports.MISSION_en = [ "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z" ];
+export const INIT_SOUNDS = [ "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ", "○" ];
+export const MISSION_ko = [ "가", "나", "다", "라", "마", "바", "사", "아", "자", "차", "카", "타", "파", "하" ];
+export const EZ_MISSION_ko = [ "이", "기", "자", "도", "지", "사", "리", "스", "트", "법" ]; // TODO - Add easy missions - OK
+export const MISSION_en = [ "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z" ];
 
-exports.KO_INJEONG = [ // 한국어 어인정 주제
+export const KO_INJEONG = [ // 한국어 어인정 주제
 	"IMS", "VOC", "KRR", "KTV",
 	"NSK", "KOT", "DOT", "DRR", "DGM", "RAG", "LVL",
 	"LOL", "MRN", "MMM", "MAP", "MKK", "MNG",
@@ -244,33 +244,33 @@ exports.KO_INJEONG = [ // 한국어 어인정 주제
 	"YRY", "KPO", "JLN", "JAN", "ZEL", "POK", "HAI",
 	"HSS", "KMV", "HDC", "HOS", "BMK", "SCO", "RMJ", "MAN", "HGS", "SSH", "UNU", "HHG", "MCJ", "GBD", "GSI", "HRP", "BUS"
 ];
-exports.EN_INJEONG = [
+export const EN_INJEONG = [
 	"LOL"
 ];
-exports.KO_THEME = [ // 한국어 테마인데 어인정 아닌 주제
+export const KO_THEME = [ // 한국어 테마인데 어인정 아닌 주제
 	"30", "40", "60", "80", "90",
 	"140", "150", "160", "170", "190",
 	"220", "230", "240", "270", "310",
 	"320", "350", "360", "420", "430",
 	"450", "490", "530", "1001"
 ];
-exports.EN_THEME = [
+export const EN_THEME = [
 	"e05", "e08", "e12", "e13", "e15",
 	"e18", "e20", "e43"
 ];
-exports.IJP_EXCEPT = [
+export const IJP_EXCEPT = [
 	"OIJ"
 ];
-exports.KO_IJP = exports.KO_INJEONG.concat(exports.KO_THEME).filter(function(item){ return !exports.IJP_EXCEPT.includes(item); });
-exports.EN_IJP = exports.EN_INJEONG.concat(exports.EN_THEME).filter(function(item){ return !exports.IJP_EXCEPT.includes(item); });
-exports.KOR_STRICT = /(^|,)(1|INJEONG)($|,)/;
-exports.KOR_GROUP = new RegExp("(,|^)(" + [
+export const KO_IJP = KO_INJEONG.concat(KO_THEME).filter((item) => !IJP_EXCEPT.includes(item));
+export const EN_IJP = EN_INJEONG.concat(EN_THEME).filter((item) => !IJP_EXCEPT.includes(item));
+export const KOR_STRICT = /(^|,)(1|INJEONG)($|,)/;
+export const KOR_GROUP = new RegExp(`(,|^)(${[
 	"0", "1", "3", "7", "8", "11", "9",
 	"16", "15", "17", "2", "18", "20", "26", "19",
 	"INJEONG"
-].join('|') + ")(,|$)");
-exports.ENG_ID = /^[a-z]+$/i;
-exports.KOR_FLAG = {
+].join('|')  })(,|$)`);
+export const ENG_ID = /^[a-z]+$/i;
+export const KOR_FLAG = {
 	LOANWORD: 1, // 외래어
 	INJEONG: 2,	// 어인정
 	SPACED: 4, // 띄어쓰기를 해야 하는 어휘
@@ -278,6 +278,6 @@ exports.KOR_FLAG = {
 	OLD: 16, // 옛말
 	MUNHWA: 32 // 문화어
 };
-exports.getRule = function(mode){
-	return exports.RULE[exports.GAME_TYPE[mode]];
-};
+export function getRule(mode){
+	return RULE[GAME_TYPE[mode]];
+}

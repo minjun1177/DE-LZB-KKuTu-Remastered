@@ -14,25 +14,23 @@
 const LOCKS = {};
 const LOCK_TIMEOUT = 10000;
 
-exports.run = function(uid, res, task){
-	var run = function(){
-		var released = false;
-		var timer;
-		var release = function(){
-			var queue;
+export function run(uid, res, task){
+	const run = function(){
+		let released = false;
+		// 응답이 끝나지 않는 경우(DB 오류 등)에도 영원히 잠기지 않도록 한다.
+		const timer = setTimeout(release, LOCK_TIMEOUT);
 
+		function release(){
 			if(released) return;
 			released = true;
 			clearTimeout(timer);
-			queue = LOCKS[uid];
+			const queue = LOCKS[uid];
 			if(queue && queue.length) queue.shift()();
 			else delete LOCKS[uid];
-		};
+		}
 
 		res.once('finish', release);
 		res.once('close', release);
-		// 응답이 끝나지 않는 경우(DB 오류 등)에도 영원히 잠기지 않도록 한다.
-		timer = setTimeout(release, LOCK_TIMEOUT);
 		try{
 			task();
 		}catch(e){
@@ -46,4 +44,4 @@ exports.run = function(uid, res, task){
 		LOCKS[uid] = [];
 		run();
 	}
-};
+}

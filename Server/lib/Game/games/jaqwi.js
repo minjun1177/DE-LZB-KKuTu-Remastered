@@ -16,15 +16,13 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var Const = require('../../const');
-var Lizard = require('../../sub/lizard');
-var Input = require('./_input');
-var DB;
-var DIC;
+import * as Const from '../../const.js';
+import * as Lizard from '../../sub/lizard.js';
+import * as Input from './_input.js';
+let DB;
 
-var ROBOT_CATCH_RATE = [ 0.1, 0.3, 0.5, 0.7, 0.99 ];
-var ROBOT_TYPE_COEF = [ 2000, 1200, 800, 300, 0 ];
-var robotTimers = {};
+const ROBOT_CATCH_RATE = [ 0.1, 0.3, 0.5, 0.7, 0.99 ];
+const ROBOT_TYPE_COEF = [ 2000, 1200, 800, 300, 0 ];
 
 const KO_MORSE = {".-..":"ㄱ", "..-.":"ㄴ", "-...":"ㄷ", "...-":"ㄹ", "--":"ㅁ", ".--":"ㅂ", "--.":"ㅅ", "-.-":"ㅇ", ".--.":"ㅈ", "-.-.":"ㅊ", "-..-":"ㅋ", "--..":"ㅌ", "---":"ㅍ", ".---":"ㅎ", ".":"ㅏ", "..":"ㅑ", "-":"ㅓ", "...":"ㅕ", ".-":"ㅗ", "-.":"ㅛ", "....":"ㅜ", ".-.":"ㅠ", "-..":"ㅡ", "..-":"ㅣ", "--.-":"ㅐ", "-.--":"ㅔ" };
 const EN_MORSE = { ".-": "a", "-...": "b", "-.-.": "c", "-..": "d", ".": "e", "..-.": "f", "--.": "g", "....": "h", "..": "i", ".---": "j", "-.-": "k", ".-..": "l", "--": "m", "-.": "n", "---": "o", ".--.": "p", "--.-": "q", ".-.": "r", "...": "s", "-": "t", "..-": "u", "...-": "v", ".--": "w", "-..-": "x", "-.--": "y", "--..": "z" };
@@ -36,23 +34,23 @@ const HANGUL_FINAL_INDEX = { "":0, "ㄱ":1, "ㄲ":2, "ㄳ":3, "ㄴ":4, "ㄵ":5, 
 const HANGUL_FINAL_COMBINE = { "ㄱㅅ":"ㄳ", "ㄴㅈ":"ㄵ", "ㄴㅎ":"ㄶ", "ㄹㄱ":"ㄺ", "ㄹㅁ":"ㄻ", "ㄹㅂ":"ㄼ", "ㄹㅅ":"ㄽ", "ㄹㅌ":"ㄾ", "ㄹㅍ":"ㄿ", "ㄹㅎ":"ㅀ", "ㅂㅅ":"ㅄ" };
 // todo - classic과 이 파일의 한글 변수개수가 몬가 다르다...?
 
-exports.init = function(_DB, _DIC){
+export function init(_DB, _DIC){
 	DB = _DB;
-	DIC = _DIC;
-};
-exports.getTitle = function(){
-	var R = new Lizard.Tail();
-	var my = this;
+	const DIC = _DIC;
+}
+export function getTitle(){
+	const R = new Lizard.Tail();
+	const my = this;
 	
 	my.game.done = [];
-	setTimeout(function(){
+	setTimeout(() => {
 		R.go("①②③④⑤⑥⑦⑧⑨⑩");
 	}, 500);
 	return R;
-};
-exports.roundReady = function(){
-	var my = this;
-	var ijl = my.opts.injpick.length;
+}
+export function roundReady(){
+	const my = this;
+	const ijl = my.opts.injpick.length;
 	
 	clearTimeout(my.game.qTimer);
 	clearTimeout(my.game.hintTimer);
@@ -64,7 +62,7 @@ exports.roundReady = function(){
 	my.game.roundTime = my.time * 1000;
 	if(my.game.round <= my.round){
 		my.game.theme = my.opts.injpick[Math.floor(Math.random() * ijl)];
-		getAnswer.call(my, my.game.theme).then(function($ans){
+		getAnswer.call(my, my.game.theme).then(($ans) => {
 			if(!my.game.done) return;
 			if(!my.gaming) return;
 			
@@ -88,10 +86,9 @@ exports.roundReady = function(){
 	}else{
 		my.roundEnd();
 	}
-};
-exports.turnStart = function(){
-	var my = this;
-	var i;
+}
+export function turnStart(){
+	const my = this;
 	
 	if(!my.game.answer) return;
 	
@@ -100,26 +97,26 @@ exports.turnStart = function(){
 	my.game.meaned = 0;
 	my.game.primary = 0;
 	my.game.qTimer = setTimeout(my.turnEnd, my.game.roundTime);
-	my.game.hintTimer = setTimeout(function(){ turnHint.call(my); }, my.game.roundTime * 0.333);
-	my.game.hintTimer2 = setTimeout(function(){ turnHint.call(my); }, my.game.roundTime * 0.667);
+	my.game.hintTimer = setTimeout(() => { turnHint.call(my); }, my.game.roundTime * 0.333);
+	my.game.hintTimer2 = setTimeout(() => { turnHint.call(my); }, my.game.roundTime * 0.667);
 	my.byMaster('turnStart', {
 		char: my.game.conso,
 		roundTime: my.game.roundTime
 	}, true);
 	
-	for(i in my.game.robots){
+	for(const i in my.game.robots){
 		my.readyRobot(my.game.robots[i]);
 	}
-};
+}
 function turnHint(){
-	var my = this;
+	const my = this;
 	
 	my.byMaster('turnHint', {
 		hint: my.game.hint[my.game.meaned++]
 	}, true);
 }
-exports.turnEnd = function(){
-	var my = this;
+export function turnEnd(){
+	const my = this;
 
 	if(my.game.answer){
 		my.game.late = true;
@@ -128,37 +125,32 @@ exports.turnEnd = function(){
 		});
 	}
 	my.game._rrt = setTimeout(my.roundReady, 2500);
-};
-exports.submit = function(client, text){
-	var my = this;
-	var score, t, i;
-	var $ans = my.game.answer;
-	var now = (new Date()).getTime();
-	var play = (my.game.seq ? my.game.seq.includes(client.id) : false) || client.robot;
-	var gu = my.game.giveup ? my.game.giveup.includes(client.id) : true;
-	var originalText = text;
-	var morseDecoded;
-	var morseMap;
-	var composedText;
-	var chatText;
+}
+export function submit(client, text){
+	const my = this;
+	const $ans = my.game.answer;
+	const now = (new Date()).getTime();
+	const play = (my.game.seq ? my.game.seq.includes(client.id) : false) || client.robot;
+	const gu = my.game.giveup ? my.game.giveup.includes(client.id) : true;
+	const originalText = text;
 
 	if(!my.game.winner) return;
 	if(my.opts.phonetic && !my.opts.morse && !client.robot){ // LZB - Added Phonetic
-		var phoneticDecoded = decodePhoneticInput(text, my.rule.lang == "ko" ? KO_PHONETIC : EN_PHONETIC);
+		const phoneticDecoded = decodePhoneticInput(text, KO_PHONETIC);
 		if(!phoneticDecoded) return client.publish('turnError', { code: 459, value: escapeHTML(originalText) }, true);
 		if(my.rule.lang == "ko") {
-			var composed = composeHangulInput(phoneticDecoded);
+			const composed = composeHangulInput(phoneticDecoded);
 			if(composed) text = composed;
 			else text = phoneticDecoded;
 		}
 		else if(phoneticDecoded) text = phoneticDecoded;
 	}
 	if(my.opts.morse && (my.rule.lang == "ko" || my.rule.lang == "en")){ // LZB - Added Morse
-		morseMap = my.rule.lang == "ko" ? KO_MORSE : EN_MORSE;
-		morseDecoded = decodeMorseInput(text, morseMap);
+		const morseMap = my.rule.lang == "ko" ? KO_MORSE : EN_MORSE;
+		const morseDecoded = decodeMorseInput(text, morseMap);
 		if(morseDecoded){
 			if(my.rule.lang == "ko"){
-				composedText = composeHangulInput(morseDecoded);
+				const composedText = composeHangulInput(morseDecoded);
 				text = composedText || morseDecoded;
 			}else{
 				text = morseDecoded;
@@ -166,21 +158,21 @@ exports.submit = function(client, text){
 		}
 		else if(!client.robot) return client.publish('turnError', { code: 488, value: originalText }, true);
 	}else if(my.rule.lang == "ko"){
-		composedText = composeHangulInput(text);
+		const composedText = composeHangulInput(text);
 		if(composedText) text = composedText;
 	}
-	chatText = text; // 정답이 아닌 입력은 바꾸기 전의 글로 채팅한다.
+	const chatText = text; // 정답이 아닌 입력은 바꾸기 전의 글로 채팅한다.
 	if(!client.robot) text = Input.convertInput(text, my.rule.lang, my.opts);
 
 	if(my.game.winner.indexOf(client.id) == -1
 		&& text == $ans._id
 		&& play && !gu
 	){
-		t = now - my.game.roundAt;
+		const t = now - my.game.roundAt;
 		if(my.game.primary == 0) if(my.game.roundTime - t > 10000){ // 가장 먼저 맞힌 시점에서 10초 이내에 맞히면 점수 약간 획득
 			clearTimeout(my.game.qTimer);
 			my.game.qTimer = setTimeout(my.turnEnd, 10000);
-			for(i in my.game.robots){
+			for(const i in my.game.robots){
 				if(my.game.roundTime > my.game.robots[i]._delay){
 					clearTimeout(my.game.robots[i]._timer);
 					if(client != my.game.robots[i]) if(Math.random() < ROBOT_CATCH_RATE[my.game.robots[i].level])
@@ -189,7 +181,7 @@ exports.submit = function(client, text){
 			}
 		}
 		clearTimeout(my.game.hintTimer);
-		score = my.getScore(text, t);
+		const score = my.getScore(text, t);
 		my.game.primary++;
 		my.game.winner.push(client.id);
 		client.game.score += score;
@@ -197,7 +189,7 @@ exports.submit = function(client, text){
 			target: client.id,
 			ok: true,
 			value: text,
-			score: score,
+			score,
 			bonus: 0
 		}, true);
 		client.invokeWordPiece(text, 0.9);
@@ -219,59 +211,54 @@ exports.submit = function(client, text){
 		clearTimeout(my.game.qTimer);
 		my.turnEnd();
 	}
-};
-exports.getScore = function(text, delay){
-	var my = this;
-	var rank = my.game.hum - my.game.primary + 3;
-	var tr = 1 - delay / my.game.roundTime;
-	var score = 6 * Math.pow(rank, 1.4) * ( 0.5 + 0.5 * tr );
+}
+export function getScore(text, delay){
+	const my = this;
+	const rank = my.game.hum - my.game.primary + 3;
+	const tr = 1 - delay / my.game.roundTime;
+	const score = 6 * Math.pow(rank, 1.4) * ( 0.5 + 0.5 * tr );
 
 	return Math.round(score * my.game.themeBonus);
-};
-exports.readyRobot = function(robot){
-	var my = this;
-	var level = robot.level;
-	var delay, text;
-	var i;
+}
+export function readyRobot(robot){
+	const my = this;
+	const level = robot.level;
 	
 	if(!my.game.answer) return;
 	clearTimeout(robot._timer);
 	robot._delay = 99999999;
-	for(i=0; i<2; i++){
+	for(let i=0; i<2; i++){
 		if(Math.random() < ROBOT_CATCH_RATE[level]){
-			text = my.game.answer._id;
-			delay = my.game.roundTime / 3 * i + text.length * ROBOT_TYPE_COEF[level];
+			const text = my.game.answer._id;
+			const delay = my.game.roundTime / 3 * i + text.length * ROBOT_TYPE_COEF[level];
 			robot._timer = setTimeout(my.turnRobot, delay, robot, text);
 			robot._delay = delay;
 			break;
 		}else continue;
 	}
-};
+}
 function escapeHTML(str) {
     return (str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 function decodeMorseInput(input, morseMap){ // LZB - Added Morse
-	var normalized;
-	var tokens;
-	var output = "";
-	var i, token, parts, j, part, ch;
-	var map = morseMap || EN_MORSE;
+	let output = "";
+	const map = morseMap || EN_MORSE;
 
 	if(typeof input !== "string") return null;
-	normalized = input.trim();
+	let normalized = input.trim();
 	if(!normalized) return null;
-	if(!/^[\.\-\s\/|]+$/.test(normalized)) return null;
+	if(!/^[.\-\s/|]+$/.test(normalized)) return null;
 
 	normalized = normalized.replace(/\|/g, "/");
-	tokens = normalized.split(/\s+/);
-	for(i=0; i<tokens.length; i++){
-		token = tokens[i];
+	const tokens = normalized.split(/\s+/);
+	for(let i=0; i<tokens.length; i++){
+		const token = tokens[i];
 		if(!token) continue;
-		parts = token.split("/");
-		for(j=0; j<parts.length; j++){
-			part = parts[j];
+		const parts = token.split("/");
+		for(let j=0; j<parts.length; j++){
+			const part = parts[j];
 			if(!part) continue;
-			ch = map[part];
+			const ch = map[part];
 			if(!ch) return null;
 			output += ch;
 		}
@@ -280,47 +267,42 @@ function decodeMorseInput(input, morseMap){ // LZB - Added Morse
 	return output || null;
 }
 function composeHangulInput(input){
-	var parts;
-	var out = "";
-	var i;
+	let out = "";
 
 	if(typeof input !== "string") return input;
-	parts = input.split("/");
-	for(i=0; i<parts.length; i++) out += composeHangulChunk(parts[i].trim());
+	const parts = input.split("/");
+	for(let i=0; i<parts.length; i++) out += composeHangulChunk(parts[i].trim());
 
 	return out;
 }
 function composeHangulChunk(input){
-	var chars;
-	var out = "";
-	var i = 0;
-	var initial, medialRes, finalRes;
-	var lead, leadPair, leadStep, vowel, tail;
+	let out = "";
+	let i = 0;
 
-	chars = Array.from(input);
+	const chars = Array.from(input);
 
 	while(i < chars.length){
-		lead = chars[i];
-		leadPair = HANGUL_INITIAL_COMBINE[lead + (chars[i + 1] || "")];
-		leadStep = (leadPair && HANGUL_MEDIAL_INDEX[chars[i + 2]] !== undefined) ? 2 : 1;
+		let lead = chars[i];
+		const leadPair = HANGUL_INITIAL_COMBINE[lead + (chars[i + 1] || "")];
+		const leadStep = (leadPair && HANGUL_MEDIAL_INDEX[chars[i + 2]] !== undefined) ? 2 : 1;
 		if(leadStep === 2) lead = leadPair;
-		initial = HANGUL_INITIAL_INDEX[lead];
+		const initial = HANGUL_INITIAL_INDEX[lead];
 		if(initial === undefined){
 			out += lead;
 			i++;
 			continue;
 		}
 
-		medialRes = readMedial(chars, i + leadStep);
+		const medialRes = readMedial(chars, i + leadStep);
 		if(!medialRes){
 			out += lead;
 			i += leadStep;
 			continue;
 		}
 
-		vowel = medialRes.medial;
-		finalRes = readFinal(chars, medialRes.next);
-		tail = finalRes ? finalRes.final : "";
+		const vowel = medialRes.medial;
+		const finalRes = readFinal(chars, medialRes.next);
+		const tail = finalRes ? finalRes.final : "";
 		out += String.fromCharCode(0xAC00 + (initial * 21 + HANGUL_MEDIAL_INDEX[vowel]) * 28 + HANGUL_FINAL_INDEX[tail]);
 		i = finalRes ? finalRes.next : medialRes.next;
 	}
@@ -328,29 +310,27 @@ function composeHangulChunk(input){
 	return out;
 }
 function readMedial(chars, index){
-	var first = chars[index];
-	var second = chars[index + 1];
-	var combined;
+	const first = chars[index];
+	const second = chars[index + 1];
 
 	if(first == null) return null;
 	if(HANGUL_MEDIAL_INDEX[first] === undefined) return null;
 
 	if(second != null){
-		combined = HANGUL_MEDIAL_COMBINE[first + second];
+		const combined = HANGUL_MEDIAL_COMBINE[first + second];
 		if(combined) return { medial: combined, next: index + 2 };
 	}
 	return { medial: first, next: index + 1 };
 }
 function readFinal(chars, index){
-	var first = chars[index];
-	var second = chars[index + 1];
-	var cluster;
+	const first = chars[index];
+	const second = chars[index + 1];
 
 	if(first == null) return null;
 	if(HANGUL_FINAL_INDEX[first] === undefined || HANGUL_FINAL_INDEX[first] === 0) return null;
 
 	if(second != null){
-		cluster = HANGUL_FINAL_COMBINE[first + second];
+		const cluster = HANGUL_FINAL_COMBINE[first + second];
 		if(cluster && HANGUL_MEDIAL_INDEX[chars[index + 2]] === undefined){
 			return { final: cluster, next: index + 2 };
 		}
@@ -360,25 +340,21 @@ function readFinal(chars, index){
 	return { final: first, next: index + 1 };
 }
 function decodePhoneticInput(input, map){ // LZB - Added Phonetic
-	var normalized;
-	var tokens;
-	var output = "";
-	var i, token, ch;
-	var map = map || EN_PHONETIC;
+	let output = "";
 
 	if(typeof input !== "string") return null;
-	normalized = input.trim().toLowerCase();
+	let normalized = input.trim().toLowerCase();
 	if(!normalized) return null;
 
 	normalized = normalized.replace(/[|/]/g, " / ");
-	tokens = normalized.split(/\s+/);
-	for(i=0; i<tokens.length; i++){
-		token = tokens[i];
+	const tokens = normalized.split(/\s+/);
+	for(let i=0; i<tokens.length; i++){
+		const token = tokens[i];
 		if(token == "/"){
 			if(output && output.charAt(output.length - 1) != "/") output += "/";
 			continue;
 		}
-		ch = map[token];
+		const ch = map[token];
 		if(!ch) return null;
 		output += ch;
 	}
@@ -386,20 +362,19 @@ function decodePhoneticInput(input, map){ // LZB - Added Phonetic
 	return output || null;
 }
 function getConsonants(word, lucky){
-	var R = "";
-	var i, len = word.length;
-	var c;
-	var rv = [];
+	let R = "";
+	const len = word.length;
+	const rv = [];
 	
 	lucky = lucky || 0;
 	while(lucky > 0){
-		c = Math.floor(Math.random() * len);
+		const c = Math.floor(Math.random() * len);
 		if(rv.includes(c)) continue;
 		rv.push(c);
 		lucky--;
 	}
-	for(i=0; i<len; i++){
-		c = word.charCodeAt(i) - 44032;
+	for(let i=0; i<len; i++){
+		let c = word.charCodeAt(i) - 44032;
 		
 		if(c < 0 || rv.includes(i)){
 			R += word.charAt(i);
@@ -410,10 +385,10 @@ function getConsonants(word, lucky){
 	return R;
 }
 function getHint($ans){
-	var R = [];
-	var h1 = $ans.mean.split($ans._id).join("★");
-	var h2;
-	var tries = 0;
+	const R = [];
+	const h1 = $ans.mean.split($ans._id).join("★");
+	let h2;
+	let tries = 0;
 	
 	R.push(h1);
 	// 모든 글자가 한글이 아닌 단어 등은 항상 같은 결과가 나오므로 무한 반복을 막는다.
@@ -425,21 +400,20 @@ function getHint($ans){
 	return R;
 }
 function getAnswer(theme, nomean){
-	var my = this;
-	var R = new Lizard.Tail();
-	var args = [ [ '_id', { $nin: my.game.done } ] ];
+	const my = this;
+	const R = new Lizard.Tail();
+	const args = [ [ '_id', { $nin: my.game.done } ] ];
 	
-	args.push([ 'theme', new RegExp("(,|^)(" + theme + ")(,|$)") ]);
+	args.push([ 'theme', new RegExp(`(,|^)(${theme  })(,|$)`) ]);
 	args.push([ 'type', Const.KOR_GROUP ]);
 	args.push([ 'flag', { $lte: 7 } ]);
-	DB.kkutu['ko'].find.apply(my, args).on(function($res){
+	DB.kkutu['ko'].find.apply(my, args).on(($res) => {
 		if(!$res) return R.go(null);
-		var pick;
-		var len = $res.length;
+		let len = $res.length;
 		
 		if(!len) return R.go(null);
 		do{
-			pick = Math.floor(Math.random() * len);
+			const pick = Math.floor(Math.random() * len);
 			if($res[pick]._id.length >= 2) if($res[pick].type == "INJEONG" || $res[pick].mean.length >= 0){
 				return R.go($res[pick]);
 			}

@@ -16,13 +16,12 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-const MainDB	 = require("../db");
-const JLog	 = require("../../sub/jjlog");
-const passport = require('passport');
-const GLOBAL	 = require("../../sub/global.json");
-const config = require('../../sub/auth.json');
-const path = require('path')
-const isInternalIp = require('../../sub/webinit').isInternalIp;
+import MainDB from '../db.js';
+import * as JLog from '../../sub/jjlog.js';
+import passport from 'passport';
+import GLOBAL from '../../sub/global.json' with { type: 'json' };
+import config from '../../sub/auth.json' with { type: 'json' };
+import { isInternalIp } from '../../sub/webinit.js';
 
 // Called by the strategies once the provider has identified the user.
 function process(req, accessToken, MainDB, $p, done) {
@@ -53,7 +52,7 @@ function finishLogin(req, res, next) {
 	}).on(() => res.redirect('/'), null, (err) => next(err || new Error("Failed to save the session")));
 }
 
-exports.run = (Server, page) => {
+export async function run(Server, page){
     //passport configure
     passport.serializeUser((user, done) => {
         done(null, user);
@@ -65,13 +64,13 @@ exports.run = (Server, page) => {
 
     const strategyList = {};
     
-	for (let i in config) {
+	for (const i in config) {
 		// Skip providers with empty keys without logging an error, as they are intentionally unused.
 		if (!config[i].clientID && !config[i].consumerKey) continue;
 		try {
-			let auth = require(path.resolve(__dirname, '..', 'auth', 'auth_' + i + '.js'))
-			Server.get('/login/' + auth.config.vendor, passport.authenticate(auth.config.vendor))
-			Server.get('/login/' + auth.config.vendor + '/callback', passport.authenticate(auth.config.vendor, {
+			const auth = await import(`../auth/auth_${i}.js`);
+			Server.get(`/login/${auth.config.vendor}`, passport.authenticate(auth.config.vendor))
+			Server.get(`/login/${auth.config.vendor  }/callback`, passport.authenticate(auth.config.vendor, {
 				failureRedirect: '/loginfail',
 				keepSessionInfo: true
 			}), finishLogin)
@@ -96,13 +95,13 @@ exports.run = (Server, page) => {
 		}else{
 			// 비공개(개발) 모드에서는 아무 id로나 관리자 로그인이 되므로, 외부에서 접근할 수 없도록 내부망으로 제한한다.
 			if(!isInternalIp(req.ip)) return res.status(403).send("Local login is only allowed from the internal network.");
-			let now = Date.now();
-			let id = String(req.query.id || "ADMIN");
-			let lp = {
-				id: id,
-				title: "LOCAL #" + id
+			const now = Date.now();
+			const id = String(req.query.id || "ADMIN");
+			const lp = {
+				id,
+				title: `LOCAL #${id}`
 			};
-			MainDB.session.upsert([ '_id', req.session.id ]).set([ 'profile', JSON.stringify(lp) ], [ 'createdAt', now ]).on(function($res){
+			MainDB.session.upsert([ '_id', req.session.id ]).set([ 'profile', JSON.stringify(lp) ], [ 'createdAt', now ]).on(($res) => {
 				MainDB.users.update([ '_id', id ]).set([ 'lastLogin', now ]).on();
 				req.session.admin = true;
 				req.session.profile = lp;

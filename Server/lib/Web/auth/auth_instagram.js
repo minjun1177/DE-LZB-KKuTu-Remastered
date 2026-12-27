@@ -1,32 +1,31 @@
-const config = require('../../sub/auth.json');
+import { Strategy } from 'passport-instagram';
+import keys from '../../sub/auth.json' with { type: 'json' };
 
-module.exports.config = {
-    strategy: require('passport-instagram').Strategy,
+export const config = {
+    strategy: Strategy,
     color: '#E74610',
     fontColor: '#FFFFFF',
     vendor: 'instagram',
     displayName: 'withInstagram'
 }
 
-module.exports.strategyConfig = {
-    clientID: config.instagram.clientID,
-    clientSecret: config.instagram.clientSecret,
-    callbackURL: config.instagram.callbackURL,
+export const strategyConfig = {
+    clientID: keys.instagram.clientID,
+    clientSecret: keys.instagram.clientSecret,
+    callbackURL: keys.instagram.callbackURL,
     passReqToCallback: true,
 }
 
-module.exports.strategy = (process, MainDB) => {
-    return (req, accessToken, refreshToken, profile, done) => {
+export const strategy = (process, MainDB) => (req, accessToken, refreshToken, profile, done) => {
         const $p = {};
 
         // var fullname = profile.username+"#"+profile.discriminator;
 
         $p.authType = "instagram";
-        $p.id = $p.authType+"-"+profile.id;
+        $p.id = `${$p.authType}-${profile.id}`;
         $p.name = profile.username;
         $p.title = profile.username;
         $p.image = profile.avatar;
 
         process(req, accessToken, MainDB, $p, done);
     }
-}

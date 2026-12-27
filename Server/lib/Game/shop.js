@@ -16,26 +16,27 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var DB	 = require("../Web/db");
-var File = require("fs");
-var JLog = require("../sub/jjlog");
+import DB from '../Web/db.js';
+import File from 'node:fs';
+import * as JLog from '../sub/jjlog.js';
 
 /* 상품 group 명세
 NIK	이름 스킨; 이름의 색상을 변경합니다.
 */
 JLog.info("KKuTu Goods Manager");
 DB.ready = function(){
-	var data = {
+	const data = {
 		type: process.argv[2],
 		url: process.argv[3]
 	};
 	
-	File.readFile(data.url, function(err, _file){
+	File.readFile(data.url, (err, _file) => {
 		if(err){
-			JLog.error("URL not found: " + data.url);
+			JLog.error(`URL not found: ${data.url}`);
 			process.exit();
 		}else{
-			var i, dv = _file.toString();
+			
+			let dv = _file.toString();
 			
 			dv = JSON.parse(dv);
 			
@@ -46,8 +47,6 @@ DB.ready = function(){
 	JLog.success("DB is ready.");
 };
 function run(data){
-	var i, o;
-	
 	switch(data.type){
 		case "A":
 			/* 추가/수정
@@ -60,8 +59,8 @@ function run(data){
 	"desc":		설명
 }
 			*/
-			for(i in data.list){
-				o = data.list[i];
+			for(const i in data.list){
+				const o = data.list[i];
 				
 				JLog.log(i);
 				DB.kkutu_shop.upsert([ '_id', Number(o.id) ]).set(
@@ -77,7 +76,7 @@ function run(data){
 			}
 			break;
 		default:
-			JLog.error("Unhandled type " + data.type);
+			JLog.error(`Unhandled type ${data.type}`);
 			JLog.log("Avails: A");
 			process.exit();
 	}

@@ -16,13 +16,12 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-exports.all = function(tails){
-	var R = new exports.Tail([]);
-	var left = tails.length;
-	var i;
+export function all(tails){
+	const R = new Tail([]);
+	let left = tails.length;
 	
 	if(left == 0) R.go(true);
-	else for(i in tails){
+	else for(const i in tails){
 		if(tails[i]) tails[i].then(onEnded, Number(i));
 		else left--;
 	}
@@ -32,11 +31,12 @@ exports.all = function(tails){
 	}
 	
 	return R;
-};
+}
 
-exports.Tail = function(res){
-	var callback, value = undefined;
-	var _i;
+export function Tail(res){
+	let callback;
+	let value = undefined;
+	let _i;
 	
 	this.returns = res;
 	this.go = function(data){

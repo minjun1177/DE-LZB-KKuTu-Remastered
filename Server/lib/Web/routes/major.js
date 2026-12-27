@@ -16,31 +16,31 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var MainDB	 = require("../db");
-var JLog	 = require("../../sub/jjlog");
-var GLOBAL	 = require("../../sub/global.json");
-var Const	 = require("../../const");
-var UserLock = require("../../sub/userlock");
+import MainDB from '../db.js';
+import * as JLog from '../../sub/jjlog.js';
+import GLOBAL from '../../sub/global.json' with { type: 'json' };
+import * as Const from '../../const.js';
+import * as UserLock from '../../sub/userlock.js';
 
-var ENHANCE_COST = 160; // 강화할때 드는 돈
-var ENHANCE_SUCCESS_RATE = 0.06; // 6% 누군가가 0.6%를 제안했는데 그렇게 낮출 필요는 없어 보인다, 하지만 어느 게임에서는 서서히 낮아지고 심지어는 파괴가 된다고는 하는데 일단 고정
-var ENHANCE_STEP_G = 0.2; // gEXP, gMNY는 30씩 올라간다 너무 크거나 작지 않을까
-var ENHANCE_STEP_H = 150; // hEXP, gEXP는 150씩 올라간다 
+const ENHANCE_COST = 160; // 강화할때 드는 돈
+const ENHANCE_SUCCESS_RATE = 0.06; // 6% 누군가가 0.6%를 제안했는데 그렇게 낮출 필요는 없어 보인다, 하지만 어느 게임에서는 서서히 낮아지고 심지어는 파괴가 된다고는 하는데 일단 고정
+const ENHANCE_STEP_G = 0.2; // gEXP, gMNY는 30씩 올라간다 너무 크거나 작지 않을까
+const ENHANCE_STEP_H = 150; // hEXP, gEXP는 150씩 올라간다 
 
 function obtain($user, key, value, term, addValue){
-	var now = (new Date()).getTime();
+	const now = (new Date()).getTime();
 	
 	if(term){
 		if($user.box[key]){
 			if(addValue) $user.box[key].value += value;
 			else $user.box[key].expire += term;
-		}else $user.box[key] = { value: value, expire: Math.round(now * 0.001 + term) }
+		}else $user.box[key] = { value, expire: Math.round(now * 0.001 + term) }
 	}else{
 		$user.box[key] = ($user.box[key] || 0) + value;
 	}
 }
 function consume($user, key, value, force){
-	var bd = $user.box[key];
+	const bd = $user.box[key];
 	
 	if(bd.value){
 		// 기한이 끝날 때까지 box 자체에서 사라지지는 않는다. 기한 만료 여부 확인 시점: 1. 로그인 2. box 조회 3. 게임 결과 반영 직전 4. 해당 항목 사용 직전
@@ -52,7 +52,7 @@ function consume($user, key, value, force){
 	}
 }
 function getNicknameFilter(){
-	var r = GLOBAL.NICKNAME_LIMIT && GLOBAL.NICKNAME_LIMIT.REGEX;
+	const r = GLOBAL.NICKNAME_LIMIT && GLOBAL.NICKNAME_LIMIT.REGEX;
 	
 	if(!Array.isArray(r) || !r[0]) return null;
 	try{
@@ -63,66 +63,62 @@ function getNicknameFilter(){
 	}
 }
 function shuffle(arr){
-	var i, j, t;
-	var r = arr.slice();
+	const r = arr.slice();
 	
-	for(i=r.length-1; i>0; i--){
-		j = Math.floor(Math.random() * (i + 1));
-		t = r[i]; r[i] = r[j]; r[j] = t;
+	for(let i=r.length-1; i>0; i--){
+		const j = Math.floor(Math.random() * (i + 1));
+		const t = r[i]; r[i] = r[j]; r[j] = t;
 	}
 	return r;
 }
 // 돈이 바뀌는 요청은 읽었을 때의 돈이 그대로일 때만 저장한다. (동시 요청으로 돈/아이템이 복사되는 것을 막는다)
 function updateUserMoney(uid, prevMoney, sets, res, callback){
-	var q = MainDB.users.update([ '_id', uid ], [ 'money', prevMoney ]);
-	
-	q.set.apply(q, sets).on(function($res){
+	MainDB.users.update([ '_id', uid ], [ 'money', prevMoney ]).set(...sets).on(($res) => {
 		if($res && $res.rowCount === 0) return res.json({ error: 400 });
 		callback();
-	}, null, function(){
+	}, null, () => {
 		res.json({ error: 400 });
 	});
 }
 function getEnhanceableOptions(options){
-	var key;
-	var list = [];
+	const list = [];
 	
 	if(!options) return list;
-	for(key in options){
+	for(const key in options){
 		if(key == "gif") continue;
 		if(key == "gEXP" || key == "hEXP" || key == "gMNY" || key == "hMNY") list.push(key);
 	}
 	return list;
 }
 
-exports.run = function(Server, page){
+export function run(Server, page){
 
-Server.get("/cf-notice", function(req, res){
+Server.get("/cf-notice", (req, res) => {
 	page(req, res, "cf-notice", {
 		'KO_INJEONG': Const.KO_INJEONG
 	});
 });
 
-Server.get("/search", function(req, res){ // LZB - Added for word search
+Server.get("/search", (req, res) => { // LZB - Added for word search
 	page(req, res, "search", {
 		'KO_INJEONG': Const.KO_INJEONG
 	});
 });
-Server.get("/search/words", function(req, res){
-	var theme = (req.query.theme || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-	var DB = MainDB.kkutu['ko'];
+Server.get("/search/words", (req, res) => {
+	const theme = (req.query.theme || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+	const DB = MainDB.kkutu['ko'];
 	
 	if(!theme) return res.send({ error: 400, message: "theme is required" });
 	if(!DB || !DB.find) return res.send({ error: 500 });
 	
-	DB.find([ 'theme', new RegExp("(^|,)" + theme + "(,|$)") ]).limit([ '_id', true ]).on(function($docs){
+	DB.find([ 'theme', new RegExp(`(^|,)${theme  }(,|$)`) ]).limit([ '_id', true ]).on(($docs) => {
 		if(!$docs) return res.send({ error: 404, words: [] });
-		res.send({ words: $docs.map(function(v){ return v._id; }) });
+		res.send({ words: $docs.map((v) => v._id) });
 	});
 });
-Server.get("/box", function(req, res){
+Server.get("/box", (req, res) => {
 	if(!req.session.profile) return res.send({ error: 400 });
-	MainDB.users.findOne([ '_id', req.session.profile.id ]).limit([ 'box', true ]).on(function($body){
+	MainDB.users.findOne([ '_id', req.session.profile.id ]).limit([ 'box', true ]).on(($body) => {
 		if(!$body){
 			res.send({ error: 400 });
 		}else{
@@ -130,66 +126,66 @@ Server.get("/box", function(req, res){
 		}
 	});
 });
-Server.get("/help", function(req, res){
+Server.get("/help", (req, res) => {
 	page(req, res, "help", {
 		'KO_INJEONG': Const.KO_INJEONG
 	});
 });
-Server.get("/ranking", function(req, res){
-	var pg = Number(req.query.p);
-	var id = req.query.id;
+Server.get("/ranking", (req, res) => {
+	let pg = Number(req.query.p);
+	const id = req.query.id;
 	
 	if(id){
-		MainDB.redis.getSurround(id, 15).then(function($body){
+		MainDB.redis.getSurround(id, 15).then(($body) => {
 			res.send($body);
 		});
 	}else{
 		if(isNaN(pg)) pg = 0;
-		MainDB.redis.getPage(pg, 15).then(function($body){
+		MainDB.redis.getPage(pg, 15).then(($body) => {
 			res.send($body);
 		});
 	}
 });
-Server.get("/injeong/:word", function(req, res){
+Server.get("/injeong/:word", (req, res) => {
 	if(!req.session.profile) return res.send({ error: 402 });
-	var word = req.params.word;
-	var theme = req.query.theme;
-	var now = Date.now();
+	const word = req.params.word;
+	const theme = req.query.theme;
+	const now = Date.now();
 	
 	if(now - req.session.injBefore < 2000) return res.send({ error: 429 });
 	req.session.injBefore = now;
 	
-	MainDB.kkutu['ko'].findOne([ '_id', word.replace(/[^가-힣0-9]/g, "") ]).on(function($word){
+	MainDB.kkutu['ko'].findOne([ '_id', word.replace(/[^가-힣0-9]/g, "") ]).on(($word) => {
 		if($word) return res.send({ error: 409 });
-		MainDB.kkutu_injeong.findOne([ '_id', word ]).on(function($ij){
+		MainDB.kkutu_injeong.findOne([ '_id', word ]).on(($ij) => {
 			if($ij){
 				if($ij.theme == '~') return res.send({ error: 406 });
 				else return res.send({ error: 403 });
 			}
-			fetch("https://namu.moe/w/" + encodeURI(word)).then(function(_res){
-				if(_res.body) _res.body.cancel().catch(function(){});
+			fetch(`https://namu.moe/w/${encodeURI(word)}`).then((_res) => {
+				if(_res.body) _res.body.cancel().catch(() => {});
 				if(_res.status != 200) return res.send({ error: 405 });
-				MainDB.kkutu_injeong.insert([ '_id', word ], [ 'theme', theme ], [ 'createdAt', now ], [ 'writer', req.session.profile.id ]).on(function($res){
+				MainDB.kkutu_injeong.insert([ '_id', word ], [ 'theme', theme ], [ 'createdAt', now ], [ 'writer', req.session.profile.id ]).on(($res) => {
 					res.send({ message: "OK" });
 				});
-			}, function(err){
+			}, (err) => {
 				JLog.warn(`Failed to look up '${word}' for injeong: ${err}`);
 				res.send({ error: 400 });
 			});
 		});
 	});
 });
-Server.get("/cf/:word", function(req, res){
+Server.get("/cf/:word", (req, res) => {
 	res.send(getCFRewards(req.params.word, Number(req.query.l || 0), req.query.b == "1"));
 });
-Server.get("/shop", function(req, res){
-	MainDB.kkutu_shop.find().limit([ 'cost', true ], [ 'term', true ], [ 'group', true ], [ 'options', true ], [ 'updatedAt', true ]).on(function($goods){
+Server.get("/shop", (req, res) => {
+	MainDB.kkutu_shop.find().limit([ 'cost', true ], [ 'term', true ], [ 'group', true ], [ 'options', true ], [ 'updatedAt', true ]).on(($goods) => {
 		res.json({ goods: $goods });
 	});
 });
 
 // POST
-Server.post("/profile", function(req, res){
+Server.post("/profile", (req, res) => {
 	let nickname = req.body.nickname;
 	const exordial = req.body.exordial;
 	const filter = getNicknameFilter();
@@ -207,9 +203,9 @@ Server.post("/profile", function(req, res){
 	nickname = nickname.replace(/\s+/g, " ").trim();
 	if(nickname.length > 12) nickname = nickname.slice(0, 12).trim();
 	if(!nickname) return res.send({ error: 400 });
-	MainDB.users.findOne([ 'nickname', nickname ]).on(function(data){
+	MainDB.users.findOne([ 'nickname', nickname ]).on((data) => {
 		if(data) return res.send({ error: 456 });
-		MainDB.users.findOne([ '_id', req.session.profile.id ]).on(function(requester){
+		MainDB.users.findOne([ '_id', req.session.profile.id ]).on((requester) => {
 			const now = Number(new Date());
 			if(!requester) return res.send({ error: 400 });
 			if(GLOBAL.NICKNAME_LIMIT.TERM > 0){
@@ -226,19 +222,19 @@ Server.post("/profile", function(req, res){
 		});
 	});
 });
-Server.post("/buy/:id", function(req, res){
+Server.post("/buy/:id", (req, res) => {
 	if(req.session.profile){
-		var uid = req.session.profile.id;
-		var gid = req.params.id;
+		const uid = req.session.profile.id;
+		const gid = req.params.id;
 		
-		UserLock.run(uid, res, function(){
-		MainDB.kkutu_shop.findOne([ '_id', gid ]).on(function($item){
+		UserLock.run(uid, res, () => {
+		MainDB.kkutu_shop.findOne([ '_id', gid ]).on(($item) => {
 			if(!$item) return res.json({ error: 400 });
 			if($item.cost < 0) return res.json({ error: 400 });
-			MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ]).on(function($user){
+			MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ]).on(($user) => {
 				if(!$user) return res.json({ error: 400 });
 				if(!$user.box) $user.box = {};
-				var postM = $user.money - $item.cost;
+				const postM = $user.money - $item.cost;
 				
 				if(postM < 0) return res.send({ result: 400 });
 				
@@ -246,9 +242,9 @@ Server.post("/buy/:id", function(req, res){
 				updateUserMoney(uid, $user.money, [
 					[ 'money', postM ],
 					[ 'box', $user.box ]
-				], res, function(){
+				], res, () => {
 					res.send({ result: 200, money: postM, box: $user.box });
-					JLog.log("[PURCHASED] " + gid + " by " + uid);
+					JLog.log(`[PURCHASED] ${gid  } by ${uid}`);
 					// HIT를 올리는 데에 동시성 문제가 발생한다. 조심하자.
 					MainDB.kkutu_shop.update([ '_id', gid ]).set([ 'hit', $item.hit + 1 ]).on();
 				});
@@ -257,31 +253,31 @@ Server.post("/buy/:id", function(req, res){
 		});
 	}else res.json({ error: 423 });
 });
-Server.post("/equip/:id", function(req, res){
+Server.post("/equip/:id", (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
-	var uid = req.session.profile.id;
-	var gid = req.params.id;
-	var isLeft = req.body.isLeft == "true";
-	var now = Date.now() * 0.001;
+	const uid = req.session.profile.id;
+	const gid = req.params.id;
+	const isLeft = req.body.isLeft == "true";
+	const now = Date.now() * 0.001;
 	
-	UserLock.run(uid, res, function(){
-	MainDB.users.findOne([ '_id', uid ]).limit([ 'box', true ], [ 'equip', true ]).on(function($user){
+	UserLock.run(uid, res, () => {
+	MainDB.users.findOne([ '_id', uid ]).limit([ 'box', true ], [ 'equip', true ]).on(($user) => {
 		if(!$user) return res.json({ error: 400 });
 		if(!$user.box) $user.box = {};
 		if(!$user.equip) $user.equip = {};
-		var q = $user.box[gid], r;
+		const q = $user.box[gid];
 		
-		MainDB.kkutu_shop.findOne([ '_id', gid ]).limit([ 'group', true ]).on(function($item){
+		MainDB.kkutu_shop.findOne([ '_id', gid ]).limit([ 'group', true ]).on(($item) => {
 			if(!$item) return res.json({ error: 430 });
 			if(!Const.AVAIL_EQUIP.includes($item.group)) return res.json({ error: 400 });
 			
-			var part = $item.group;
+			let part = $item.group;
 			if(part.substr(0, 3) == "BDG") part = "BDG";
 			if(part == "Mhand") part = isLeft ? "Mlhand" : "Mrhand";
-			var qid = $user.equip[part];
+			const qid = $user.equip[part];
 			
 			if(qid){
-				r = $user.box[qid];
+				const r = $user.box[qid];
 				if(r && r.expire){
 					obtain($user, qid, 1, r.expire, true);
 				}else{
@@ -295,80 +291,76 @@ Server.post("/equip/:id", function(req, res){
 				consume($user, gid, 1);
 				$user.equip[part] = $item._id;
 			}
-			MainDB.users.update([ '_id', uid ]).set([ 'box', $user.box ], [ 'equip', $user.equip ]).on(function($res){
+			MainDB.users.update([ '_id', uid ]).set([ 'box', $user.box ], [ 'equip', $user.equip ]).on(($res) => {
 				res.send({ result: 200, box: $user.box, equip: $user.equip });
 			});
 		});
 	});
 	});
 });
-Server.post("/payback/:id", function(req, res){
+Server.post("/payback/:id", (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
-	var uid = req.session.profile.id;
-	var gid = req.params.id;
-	var isDyn = gid.charAt() == '$';
+	const uid = req.session.profile.id;
+	const gid = req.params.id;
+	const isDyn = gid.charAt() == '$';
 	
-	UserLock.run(uid, res, function(){
-	MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ]).on(function($user){
+	UserLock.run(uid, res, () => {
+	MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ]).on(($user) => {
 		if(!$user) return res.json({ error: 400 });
 		if(!$user.box) $user.box = {};
-		var q = $user.box[gid];
-		var prevMoney = $user.money;
+		const q = $user.box[gid];
+		const prevMoney = $user.money;
 		
 		if(!q) return res.json({ error: 430 });
-		MainDB.kkutu_shop.findOne([ '_id', isDyn ? gid.slice(0, 4) : gid ]).limit([ 'cost', true ]).on(function($item){
+		MainDB.kkutu_shop.findOne([ '_id', isDyn ? gid.slice(0, 4) : gid ]).limit([ 'cost', true ]).on(($item) => {
 			if(!$item) return res.json({ error: 430 });
 			
 			consume($user, gid, 1, true);
 			$user.money = Number($user.money) + Math.round(0.2 * Number($item.cost));
-			updateUserMoney(uid, prevMoney, [ [ 'money', $user.money ], [ 'box', $user.box ] ], res, function(){
+			updateUserMoney(uid, prevMoney, [ [ 'money', $user.money ], [ 'box', $user.box ] ], res, () => {
 				res.send({ result: 200, box: $user.box, money: $user.money });
 			});
 		});
 	});
 	});
 });
-Server.post("/enhance/:id", function(req, res){
+Server.post("/enhance/:id", (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
-	var uid = req.session.profile.id;
-	var gid = req.params.id;
-	var isDyn = gid.charAt() == '$';
+	const uid = req.session.profile.id;
+	const gid = req.params.id;
+	const isDyn = gid.charAt() == '$';
 	
-	UserLock.run(uid, res, function(){
-	MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ], [ 'equip', true ], [ 'kkutu', true ]).on(function($user){
+	UserLock.run(uid, res, () => {
+	MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ], [ 'equip', true ], [ 'kkutu', true ]).on(($user) => {
 		if(!$user) return res.json({ error: 400 });
-		var prevMoney = $user.money;
+		const prevMoney = $user.money;
 		if(!$user.box) $user.box = {};
 		if(!$user.equip) $user.equip = {};
 		if(!$user.kkutu) $user.kkutu = {};
 		if(!$user.kkutu.enhance) $user.kkutu.enhance = {};
-		var enhance = $user.kkutu.enhance;
-		var q = $user.box[gid];
+		const enhance = $user.kkutu.enhance;
+		const q = $user.box[gid];
 		
 		if(!q) return res.json({ error: 430 });
-		MainDB.kkutu_shop.findOne([ '_id', isDyn ? gid.slice(0, 4) : gid ]).limit([ 'group', true ], [ 'options', true ]).on(function($item){
-			var part;
-			var opts;
-			var chance;
-			var picked = null;
-			var step = 0;
-			var success;
+		MainDB.kkutu_shop.findOne([ '_id', isDyn ? gid.slice(0, 4) : gid ]).limit([ 'group', true ], [ 'options', true ]).on(($item) => {
+			let picked = null;
+			let step = 0;
 			
 			if(!$item) return res.json({ error: 430 });
-			part = $item.group;
+			let part = $item.group;
 			if(part.substr(0, 3) == "BDG") part = "BDG";
 			if(part == "Mhand"){
 				if($user.equip['Mlhand'] == gid || $user.equip['Mrhand'] == gid) return res.json({ error: 426 });
 			}else{
 				if($user.equip[part] == gid) return res.json({ error: 426 });
 			}
-			opts = getEnhanceableOptions($item.options);
+			const opts = getEnhanceableOptions($item.options);
 			if(!opts.length) return res.json({ error: 400 });
 			if(Number($user.money) < ENHANCE_COST) return res.json({ error: 407 });
 			
 			$user.money = Number($user.money) - ENHANCE_COST;
-			chance = Math.random();
-			success = chance < ENHANCE_SUCCESS_RATE;
+			const chance = Math.random();
+			const success = chance < ENHANCE_SUCCESS_RATE;
 			if(success){
 				picked = opts[Math.floor(Math.random() * opts.length)];
 				step = (picked.charAt(0) == 'g') ? ENHANCE_STEP_G : ENHANCE_STEP_H;
@@ -378,10 +370,10 @@ Server.post("/enhance/:id", function(req, res){
 			updateUserMoney(uid, prevMoney, [
 				[ 'money', $user.money ],
 				[ 'kkutu', $user.kkutu ]
-			], res, function(){
+			], res, () => {
 				res.send({
 					result: 200,
-					success: success,
+					success,
 					option: picked,
 					optionType: picked ? picked.charAt(0) : null,
 					total: picked ? Number(enhance[gid][picked] || 0) : 0,
@@ -389,7 +381,7 @@ Server.post("/enhance/:id", function(req, res){
 					chance: ENHANCE_SUCCESS_RATE,
 					box: $user.box,
 					money: $user.money,
-					enhance: enhance
+					enhance
 				});
 			});
 		});
@@ -397,14 +389,14 @@ Server.post("/enhance/:id", function(req, res){
 	});
 });
 function blendWord(word){
-	var lang = parseLanguage(word);
-	var i, kl = [];
-	var kr = [];
+	const lang = parseLanguage(word);
+	const kl = [];
+	const kr = [];
 	
 	if(lang == "en") return String.fromCharCode(97 + Math.floor(Math.random() * 26));
 	if(lang == "ko"){
-		for(i=word.length-1; i>=0; i--){
-			var k = word.charCodeAt(i) - 0xAC00;
+		for(let i=word.length-1; i>=0; i--){
+			const k = word.charCodeAt(i) - 0xAC00;
 			
 			kl.push([ Math.floor(k/28/21), Math.floor(k/28)%21, k%28 ]);
 		}
@@ -417,24 +409,26 @@ function blendWord(word){
 function parseLanguage(word){
 	return word.match(/[a-zA-Z]/) ? "en" : "ko";
 }
-Server.post("/cf", function(req, res){
+Server.post("/cf", (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
-	var uid = req.session.profile.id;
-	var tray = String(req.body.tray || "").split('|');
-	var i, o;
+	const uid = req.session.profile.id;
+	const tray = String(req.body.tray || "").split('|');
+	let i;
 	
 	if(tray.length < 1 || tray.length > 6) return res.json({ error: 400 });
 	// 글자 조각($WPA/B/C + 글자 한 개)만 재료로 쓸 수 있다.
 	// (다른 아이템 키를 넣으면 level이 음수가 되어 비용이 음수 = 돈이 늘어나는 문제가 있었다)
-	if(!tray.every(function(item){ return /^\$WP[ABC][a-z가-힣]$/.test(item); })) return res.json({ error: 400 });
-	UserLock.run(uid, res, function(){
-	MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ]).on(function($user){
+	if(!tray.every((item) => /^\$WP[ABC][a-z가-힣]$/.test(item))) return res.json({ error: 400 });
+	UserLock.run(uid, res, () => {
+	MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ]).on(($user) => {
 		if(!$user) return res.json({ error: 400 });
 		if(!$user.box) $user.box = {};
-		var req = {}, word = "", level = 0;
-		var prevMoney = $user.money;
-		var cfr, gain = [];
-		var blend;
+		const req = {};
+		let word = "";
+		let level = 0;
+		const prevMoney = $user.money;
+		const gain = [];
+		let blend;
 		
 		for(i in tray){
 			word += tray[i].slice(4);
@@ -442,17 +436,17 @@ Server.post("/cf", function(req, res){
 			req[tray[i]] = (req[tray[i]] || 0) + 1;
 			if(($user.box[tray[i]] || 0) < req[tray[i]]) return res.json({ error: 434 });
 		}
-		MainDB.kkutu[parseLanguage(word)].findOne([ '_id', word ]).on(function($dic){
+		MainDB.kkutu[parseLanguage(word)].findOne([ '_id', word ]).on(($dic) => {
 			if(!$dic){
 				if(word.length == 3){
 					blend = true;
 				}else return res.json({ error: 404 });
 			}
-			cfr = getCFRewards(word, level, blend);
+			const cfr = getCFRewards(word, level, blend);
 			if($user.money < cfr.cost) return res.json({ error: 407 });
 			for(i in req) consume($user, i, req[i]);
 			for(i in cfr.data){
-				o = cfr.data[i];
+				const o = cfr.data[i];
 				
 				if(Math.random() >= o.rate) continue;
 				if(o.key.charAt(4) == "?"){
@@ -462,21 +456,21 @@ Server.post("/cf", function(req, res){
 				gain.push(o);
 			}
 			$user.money -= cfr.cost;
-			updateUserMoney(uid, prevMoney, [ [ 'money', $user.money ], [ 'box', $user.box ] ], res, function(){
-				res.send({ result: 200, box: $user.box, money: $user.money, gain: gain });
+			updateUserMoney(uid, prevMoney, [ [ 'money', $user.money ], [ 'box', $user.box ] ], res, () => {
+				res.send({ result: 200, box: $user.box, money: $user.money, gain });
 			});
 		});
 	});
 	});
 });
-Server.get("/dict/:word", function(req, res){
-    var word = req.params.word;
-    var lang = req.query.lang;
-    var DB = MainDB.kkutu[lang];
+Server.get("/dict/:word", (req, res) => {
+    const word = req.params.word;
+    const lang = req.query.lang;
+    const DB = MainDB.kkutu[lang];
     
     if(!DB) return res.send({ error: 400 });
     if(!DB.findOne) return res.send({ error: 400 });
-    DB.findOne([ '_id', word ]).on(function($word){
+    DB.findOne([ '_id', word ]).on(($word) => {
         if(!$word) return res.send({ error: 404 });
         res.send({
             word: $word._id,
@@ -487,15 +481,15 @@ Server.get("/dict/:word", function(req, res){
     });
 });
 
-};
+}
 function getCFRewards(word, level, blend){
-	var R = [];
-	var f = {
+	const R = [];
+	const f = {
 		len: word.length, // 최대 6
 		lev: level // 최대 18
 	};
-	var cost = 20 * f.lev;
-	var wur = f.len / 36; // 최대 2.867
+	let cost = 20 * f.lev;
+	let wur = f.len / 36; // 최대 2.867
 	
 	if(blend){
 		if(wur >= 0.5){
@@ -531,5 +525,5 @@ function getCFRewards(word, level, blend){
 			R.push({ key: "$WPA?", value: 1, rate: wur / 3 });
 		}
 	}
-	return { data: R, cost: cost };
+	return { data: R, cost };
 }

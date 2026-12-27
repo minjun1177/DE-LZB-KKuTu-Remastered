@@ -16,11 +16,11 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var Cluster = require("cluster");
-var Const = require('../const');
-var JLog = require('../sub/jjlog');
-var SID = Number(process.argv[2]);
-var CPU = Number(process.argv[3]); //require("os").cpus().length;
+import Cluster from 'node:cluster';
+import * as Const from '../const.js';
+import * as JLog from '../sub/jjlog.js';
+const SID = Number(process.argv[2]);
+const CPU = Number(process.argv[3]); //require("os").cpus().length;
 
 if(isNaN(SID) || !Const.MAIN_PORTS[SID]){
 	console.log(`Invalid Server ID ${process.argv[2]}`);
@@ -30,15 +30,16 @@ if(isNaN(CPU)){
 	console.log(`Invalid CPU Number ${process.argv[3]}`);
 	process.exit(1);
 }
-if(Cluster.isMaster){
-	var channels = {}, chan;
-	var i;
+if(Cluster.isPrimary){
+	const channels = {};
+	let chan;
+	let i;
 	
 	for(i=0; i<CPU; i++){
 		chan = i + 1;
 		channels[chan] = Cluster.fork({ SERVER_NO_FORK: true, KKUTU_PORT: Const.ROOM_PORTS[SID] + i, CHANNEL: chan });
 	}
-	Cluster.on('exit', function(w){
+	Cluster.on('exit', (w) => {
 		for(i in channels){
 			if(channels[i] == w){
 				chan = Number(i);
@@ -49,7 +50,9 @@ if(Cluster.isMaster){
 		channels[chan] = Cluster.fork({ SERVER_NO_FORK: true, KKUTU_PORT: Const.ROOM_PORTS[SID] + (chan - 1), CHANNEL: chan });
 	});
 	process.env['KKUTU_PORT'] = Const.MAIN_PORTS[SID];
-	require("./master.js").init(SID.toString(), channels);
+	const { init } = await import("./master.js");
+	
+	init(SID.toString(), channels);
 }else{
-	require("./slave.js");
+	await import("./slave.js");
 }

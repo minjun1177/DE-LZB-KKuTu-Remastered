@@ -1,33 +1,32 @@
-const config = require('../../sub/auth.json');
+import { Strategy } from 'passport-discord';
+import keys from '../../sub/auth.json' with { type: 'json' };
 
-module.exports.config = {
-    strategy: require('passport-discord').Strategy,
+export const config = {
+    strategy: Strategy,
     color: '#7289DA',
     fontColor: '#FFFFFF',
     vendor: 'discord',
     displayName: 'withDiscord'
 }
 
-module.exports.strategyConfig = {
-    clientID: config.discord.clientID,
-    clientSecret: config.discord.clientSecret,
-    callbackURL: config.discord.callbackURL,
+export const strategyConfig = {
+    clientID: keys.discord.clientID,
+    clientSecret: keys.discord.clientSecret,
+    callbackURL: keys.discord.callbackURL,
     passReqToCallback: true,
     scope: "identify"
 }
 
-module.exports.strategy = (process, MainDB) => {
-    return (req, accessToken, refreshToken, profile, done) => {
+export const strategy = (process, MainDB) => (req, accessToken, refreshToken, profile, done) => {
         const $p = {};
 
         // var fullname = profile.username+"#"+profile.discriminator;
 
         $p.authType = "discord";
-        $p.id = $p.authType+"-"+profile.id;
+        $p.id = `${$p.authType}-${profile.id}`;
         $p.name = profile.username;
         $p.title = profile.username;
         $p.image = `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.png`;
 
         process(req, accessToken, MainDB, $p, done);
     }
-}

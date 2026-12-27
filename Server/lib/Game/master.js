@@ -16,35 +16,34 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var Cluster = require("cluster");
-var File = require('fs');
-var Path = require('path');
-var WebSocket = require('ws');
-var https = require('https');
-var HTTPS_Server;
-var KKuTu = require('./kkutu');
-var GLOBAL = require("../sub/global.json");
-var Const = require("../const");
-var JLog = require('../sub/jjlog');
-var Secure = require('../sub/secure');
-var Recaptcha = require('../sub/recaptcha');
-var Crypto = require('crypto');
-var DCWH = require('../sub/dcwh');
-var Blocker = require('../sub/blocker');
-var MainDB;
+import Cluster from 'node:cluster';
+import File from 'node:fs';
+import Path from 'node:path';
+import WebSocket from 'ws';
+import https from 'node:https';
+import KKuTu from './kkutu.js';
+import MainDB from '../Web/db.js';
+import GLOBAL from '../sub/global.json' with { type: 'json' };
+import * as Const from '../const.js';
+import * as JLog from '../sub/jjlog.js';
+import Secure from '../sub/secure.js';
+import * as Recaptcha from '../sub/recaptcha.js';
+import Crypto from 'node:crypto';
+import * as DCWH from '../sub/dcwh.js';
+import * as Blocker from '../sub/blocker.js';
 
-var Server;
-var DIC = {};
-var DNAME = {};
-var ROOM = {};
+let Server;
+const DIC = {};
+const DNAME = {};
+const ROOM = {};
 
-var T_ROOM = {};
-var T_USER = {};
+const T_ROOM = {};
+const T_USER = {};
 
-var SID;
-var WDIC = {};
+let SID;
+const WDIC = {};
 
-const GUEST_PERMISSION = exports.GUEST_PERMISSION = {
+export const GUEST_PERMISSION = {
 	'create': true,
 	'enter': true,
 	'talk': true,
@@ -57,33 +56,33 @@ const GUEST_PERMISSION = exports.GUEST_PERMISSION = {
 	'kickVote': true,
 	'wp': true
 };
-const ENABLE_ROUND_TIME = exports.ENABLE_ROUND_TIME = [ 10, 30, 60, 90, 120, 150 ]; // 이건 아무런 영향이 없는듯 하다
-const ENABLE_FORM = exports.ENABLE_FORM = [ "S", "J" ];
-const MODE_LENGTH = exports.MODE_LENGTH = Const.GAME_TYPE.length;
+export const ENABLE_ROUND_TIME = [ 10, 30, 60, 90, 120, 150 ]; // 이건 아무런 영향이 없는듯 하다
+export const ENABLE_FORM = [ "S", "J" ];
+export const MODE_LENGTH = Const.GAME_TYPE.length;
 const PORT = process.env['KKUTU_PORT'];
-const ERROR_LOG_PATH = Path.resolve(__dirname, "../../../KKUTU_ERROR.log");
+const ERROR_LOG_PATH = Path.resolve(import.meta.dirname, "../../../KKUTU_ERROR.log");
 
-process.on('uncaughtException', function(err){
-	var text = `:${PORT} [${new Date().toLocaleString()}] ERROR: ${err.toString()}\n${err.stack}\n`;
+process.on('uncaughtException', (err) => {
+	const text = `:${PORT} [${new Date().toLocaleString()}] ERROR: ${err.toString()}\n${err.stack}\n`;
 	
-	File.appendFile(ERROR_LOG_PATH, text, function(res){
+	File.appendFile(ERROR_LOG_PATH, text, (res) => {
 		JLog.error(`ERROR OCCURRED ON THE MASTER!`);
 		console.log(text);
 	});
 });
 function processAdmin(id, value){
-	var cmd, temp, i, j;
-	var cmdMatch = value.match(/^#(\w+)(?:[\s,]+(.*))?$/);
+	let cmd, temp, i;
+	const cmdMatch = value.match(/^#(\w+)(?:[\s,]+(.*))?$/);
 	if(cmdMatch){
 		cmd = cmdMatch[1];
 		value = (cmdMatch[2] || "").trim();
 	}
 	switch(cmd){
 		case "yell":
-			KKuTu.publish('yell', { value: value });
+			KKuTu.publish('yell', { value });
 			return null;
 		case "kill":
-    		if(temp = DIC[value]){ // TNX TO @200mill
+    		if((temp = DIC[value])){ // TNX TO @200mill
     		    try {
     		        if(temp.socket.readyState === 1 /* WebSocket.OPEN */)
     		            temp.socket.send('{"type":"error","code":410}');
@@ -92,31 +91,31 @@ function processAdmin(id, value){
     		}
     		return null;
 		case "tailroom":
-			if(temp = ROOM[value]){
+			if((temp = ROOM[value])){
 				if(T_ROOM[value] == id){
 					i = true;
 					delete T_ROOM[value];
 				}else T_ROOM[value] = id;
-				if(DIC[id]) DIC[id].send('tail', { a: i ? "trX" : "tr", rid: temp.id, id: id, msg: { pw: temp.password, players: temp.players } });
+				if(DIC[id]) DIC[id].send('tail', { a: i ? "trX" : "tr", rid: temp.id, id, msg: { pw: temp.password, players: temp.players } });
 			}
 			return null;
 		case "tailuser":
-			if(temp = DIC[value]){
+			if((temp = DIC[value])){
 				if(T_USER[value] == id){
 					i = true;
 					delete T_USER[value];
 				}else T_USER[value] = id;
 				temp.send('test');
-				if(DIC[id]) DIC[id].send('tail', { a: i ? "tuX" : "tu", rid: temp.id, id: id, msg: temp.getData() });
+				if(DIC[id]) DIC[id].send('tail', { a: i ? "tuX" : "tu", rid: temp.id, id, msg: temp.getData() });
 			}
 			return null;
 		case "roommsg":
 			temp = value.match(/^(\d+)\s+(.+)$/);
 			if (temp && ROOM[Number(temp[1])]) {
-			  var rid = Number(temp[1]);
-			  var message = temp[2];
-			var r = JSON.stringify({ type: "yell", value: message });
-			  for (var k in DIC) {
+			  const rid = Number(temp[1]);
+			  const message = temp[2];
+			const r = JSON.stringify({ type: "yell", value: message });
+			  for (const k in DIC) {
 			    if (DIC[k].place == rid && DIC[k].socket && DIC[k].socket.readyState == 1) {
 			      DIC[k].socket.send(r);
 			    }
@@ -129,14 +128,14 @@ function processAdmin(id, value){
 		/* Enhanced User Block System [S] */
 		case 'ban':
 			try {
-				var args = value.split(",");
+				const args = value.split(",");
 				if(args.length == 2){
 					MainDB.users.update([ '_id', args[0].trim() ]).set([ 'black', args[1].trim() ], [ 'blockedUntil', -1 ]).on();
 					DIC[id].send('yell', { value: "OK" });
 					JLog.info(`[Block] 사용자 #${args[0].trim()}(이)가 ${args[1].trim()}의 이유로 이용제한 처리되었습니다.`);
 					DCWH.sendDiscordWebhookOnUserBan(args[0].trim(), args[1].trim(), "inf", GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
 				}else if(args.length == 3){
-					var blockDays = parseInt(args[2].trim(), 10);
+					const blockDays = parseInt(args[2].trim(), 10);
 					if(isNaN(blockDays)){
 						DIC[id].send('yell', { value: "Invalid arguments. (days must be a number)" });
 						return null;
@@ -149,7 +148,7 @@ function processAdmin(id, value){
 					DIC[id].send('yell', { value: "Invalid arguments." });
 					return null;
 				}				
-				if(temp = DIC[args[0].trim()]){
+				if((temp = DIC[args[0].trim()])){
 					Blocker.safeSocketSend(temp.socket, '{"type":"error","code":410}');
 					temp.socket.close();
 				}
@@ -159,13 +158,11 @@ function processAdmin(id, value){
 			return null;
 		case 'ipban':
 			try {
-				var args = value.split(",");
-				var ipAddr;
-				var reason;
+				const args = value.split(",");
 				if(args.length == 2){
-					ipAddr = args[0].trim();
-					reason = args[1].trim();
-					MainDB.ip_block.findOne([ '_id', ipAddr ]).on(function($body){
+					const ipAddr = args[0].trim();
+					const reason = args[1].trim();
+					MainDB.ip_block.findOne([ '_id', ipAddr ]).on(($body) => {
 						if($body) MainDB.ip_block.update([ '_id', ipAddr ]).set([ 'reasonBlocked', reason ], [ 'ipBlockedUntil', -1 ]).on();
 						else MainDB.ip_block.insert([ '_id', ipAddr ], [ 'reasonBlocked', reason ], [ 'ipBlockedUntil', -1 ]).on();
 					});
@@ -174,15 +171,15 @@ function processAdmin(id, value){
 					DCWH.sendDiscordWebhookOnIPBan(ipAddr, reason, "inf", GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
 
 				}else if(args.length == 3){
-					var ipBlockDays = parseInt(args[2].trim(), 10);
+					const ipBlockDays = parseInt(args[2].trim(), 10);
 					if(isNaN(ipBlockDays)){
 						DIC[id].send('yell', { value: "Invalid arguments. (days must be a number)" });
 						return null;
 					}
-					ipAddr = args[0].trim();
-					reason = args[1].trim();
-					var blockedUntil = Blocker.addDate(ipBlockDays);
-					MainDB.ip_block.findOne([ '_id', ipAddr ]).on(function($body){
+					const ipAddr = args[0].trim();
+					const reason = args[1].trim();
+					const blockedUntil = Blocker.addDate(ipBlockDays);
+					MainDB.ip_block.findOne([ '_id', ipAddr ]).on(($body) => {
 						if($body) MainDB.ip_block.update([ '_id', ipAddr ]).set([ 'reasonBlocked', reason ], [ 'ipBlockedUntil', blockedUntil ]).on();
 						else MainDB.ip_block.insert([ '_id', ipAddr ], [ 'reasonBlocked', reason ], [ 'ipBlockedUntil', blockedUntil ]).on();
 					});
@@ -219,12 +216,8 @@ function processAdmin(id, value){
 		/* Enhanced User Block System [E] */
 		case 'banlist':
 			try {
-				MainDB.users.find([ 'black', { $ne: null } ]).limit([ 'black', true ], [ 'blockedUntil', true ]).on(function($body){
-					var list = ($body || []).filter(function(item){
-						return item.black && item.black != "null";
-					}).map(function(item){
-						return { id: item._id, reason: item.black, blockedUntil: item.blockedUntil };
-					});
+				MainDB.users.find([ 'black', { $ne: null } ]).limit([ 'black', true ], [ 'blockedUntil', true ]).on(($body) => {
+					const list = ($body || []).filter((item) => item.black && item.black != "null").map((item) => ({ id: item._id, reason: item.black, blockedUntil: item.blockedUntil }));
 					if(DIC[id]) DIC[id].send('yell', { value: JSON.stringify(list) });
 				});
 			}catch(e){
@@ -233,15 +226,13 @@ function processAdmin(id, value){
 			return null;
 		case 'ipbanlist':
 			try {
-				MainDB.ip_block.find([ 'reasonBlocked', { $ne: null } ]).on(function($body){
-					var now = Date.now();
-					var list = ($body || []).filter(function(item){
-						var blockedUntil = Number(item.ipBlockedUntil);
+				MainDB.ip_block.find([ 'reasonBlocked', { $ne: null } ]).on(($body) => {
+					const now = Date.now();
+					const list = ($body || []).filter((item) => {
+						const blockedUntil = Number(item.ipBlockedUntil);
 						if(!item.reasonBlocked) return false;
 						return blockedUntil === -1 || blockedUntil > now;
-					}).map(function(item){
-						return { id: item._id, reason: item.reasonBlocked, blockedUntil: item.ipBlockedUntil };
-					});
+					}).map((item) => ({ id: item._id, reason: item.reasonBlocked, blockedUntil: item.ipBlockedUntil }));
 					if(DIC[id]) DIC[id].send('yell', { value: JSON.stringify(list) });
 				});
 			}catch(e){
@@ -258,57 +249,58 @@ function processAdminErrorCallback(error, id){
 }
 /* Enhanced User Block System [E] */
 function isWebServerKey(key){
-	var a = Buffer.from(String(key || ""));
-	var b = Buffer.from(Const.WEB_SERVER_KEY);
+	const a = Buffer.from(String(key || ""));
+	const b = Buffer.from(Const.WEB_SERVER_KEY);
 
 	return a.length == b.length && Crypto.timingSafeEqual(a, b);
 }
 function checkTailUser(id, place, msg){
-	var temp;
+	let temp;
 	
-	if(temp = T_USER[id]){
+	if((temp = T_USER[id])){
 		if(!DIC[temp]){
 			delete T_USER[id];
 			return;
 		}
-		DIC[temp].send('tail', { a: "user", rid: place, id: id, msg: msg });
+		DIC[temp].send('tail', { a: "user", rid: place, id, msg });
 	}
 }
 function narrateFriends(id, friends, stat){
 	if(!friends) return;
-	var fl = Object.keys(friends);
+	const fl = Object.keys(friends);
 	
 	if(!fl.length) return;
 	
-	MainDB.users.find([ '_id', { $in: fl } ], [ 'server', /^\w+$/ ]).limit([ 'server', true ]).on(function($fon){
-		var i, sf = {}, s;
+	MainDB.users.find([ '_id', { $in: fl } ], [ 'server', /^\w+$/ ]).limit([ 'server', true ]).on(($fon) => {
+		const sf = {};
+		let s;
 		
-		for(i in $fon){
+		for(const i in $fon){
 			if(!sf[s = $fon[i].server]) sf[s] = [];
 			sf[s].push($fon[i]._id);
 		}
 		if(DIC[id]) DIC[id].send('friends', { list: sf });
 		
 		if(sf[SID]){
-			KKuTu.narrate(sf[SID], 'friend', { id: id, s: SID, stat: stat });
+			KKuTu.narrate(sf[SID], 'friend', { id, s: SID, stat });
 			delete sf[SID];
 		}
-		for(i in WDIC){
-			WDIC[i].send('narrate-friend', { id: id, s: SID, stat: stat, list: sf });
+		for(const i in WDIC){
+			WDIC[i].send('narrate-friend', { id, s: SID, stat, list: sf });
 			break;
 		}
 	});
 }
-Cluster.on('message', function(worker, msg){
-	var temp;
-	var i;
+Cluster.on('message', (worker, msg) => {
+	let temp;
+	let i;
 	
 	switch(msg.type){
 		case "admin":
 			if(DIC[msg.id] && DIC[msg.id].admin) processAdmin(msg.id, msg.value);
 			break;
 		case "tail-report":
-			if(temp = T_ROOM[msg.place]){
+			if((temp = T_ROOM[msg.place])){
 				if(!DIC[temp]) delete T_ROOM[msg.place];
 				else DIC[temp].send('tail', { a: "room", rid: msg.place, id: msg.id, msg: msg.msg });
 			}
@@ -371,7 +363,7 @@ Cluster.on('message', function(worker, msg){
 				JLog.warn(`Wrong room-go id=${msg.id}&target=${msg.target}`);
 				if(ROOM[msg.id] && ROOM[msg.id].players){
 					// 이 때 수동으로 지워준다.
-					var x = ROOM[msg.id].players.indexOf(msg.target);
+					const x = ROOM[msg.id].players.indexOf(msg.target);
 					
 					if(x != -1){
 						ROOM[msg.id].players.splice(x, 1);
@@ -382,15 +374,15 @@ Cluster.on('message', function(worker, msg){
 			}
 			break;
 		case "user-publish":
-			if(temp = DIC[msg.data.id]){
-				for(var i in msg.data){
+			if((temp = DIC[msg.data.id])){
+				for(const i in msg.data){
 					temp[i] = msg.data[i];
 				}
 			}
 			break;
 		case "room-publish":
-			if(temp = ROOM[msg.data.room.id]){
-				for(var i in msg.data.room){
+			if((temp = ROOM[msg.data.room.id])){
+				for(const i in msg.data.room){
 					temp[i] = msg.data.room[i];
 				}
 				temp.password = msg.password;
@@ -399,8 +391,8 @@ Cluster.on('message', function(worker, msg){
 			break;
 		case "room-expired":
 			if(msg.create && ROOM[msg.id]){
-				for(var i in ROOM[msg.id].players){
-					var $c = DIC[ROOM[msg.id].players[i]];
+				for(const i in ROOM[msg.id].players){
+					const $c = DIC[ROOM[msg.id].players[i]];
 					
 					if($c) $c.send('roomStuck');
 				}
@@ -423,16 +415,15 @@ Cluster.on('message', function(worker, msg){
 			JLog.warn(`Unhandled IPC message type: ${msg.type}`);
 	}
 });
-exports.init = function(_SID, CHAN){
+export function init(_SID, CHAN){
 	SID = _SID;
-	MainDB = require('../Web/db');
 	MainDB.ready = function(){
 		JLog.success("Master DB is ready.");
 		
 		MainDB.users.update([ 'server', SID ]).set([ 'server', "" ]).on();
 		if(Const.IS_SECURED || Const.WAF) {
 			const options = Secure();
-			HTTPS_Server = https.createServer(options)
+			const HTTPS_Server = https.createServer(options)
 				.listen(PORT);
 			Server = new WebSocket.Server({server: HTTPS_Server});
 		} else {
@@ -441,26 +432,25 @@ exports.init = function(_SID, CHAN){
 				perMessageDeflate: false
 			});
 		}
-		Server.on('connection', function(socket, info){
-			var key = info.url.slice(1);
-			var $c;
+		Server.on('connection', (socket, info) => {
+			const key = info.url.slice(1);
+			let $c;
 			
-			socket.on('error', function(err){
-				JLog.warn("Error on #" + key + " on ws: " + err.toString());
+			socket.on('error', (err) => {
+				JLog.warn(`Error on #${key  } on ws: ${err.toString()}`);
 			});
 			// Web server. Anyone can spoof the Host header, so verify using the key derived from global.json.
-			if((info.headers.host || "").startsWith(GLOBAL.GAME_SERVER_HOST + ":")){
+			if((info.headers.host || "").startsWith(`${GLOBAL.GAME_SERVER_HOST  }:`)){
 				if(!isWebServerKey(info.headers['x-kkutu-web-key'])){
 					JLog.warn(`Rejected a fake web server #${key} from ${info.socket.remoteAddress}`);
 					socket.close();
 					return;
 				}
-				var ws;
 				
 				if(WDIC[key]) WDIC[key].socket.close();
-				ws = WDIC[key] = new KKuTu.WebServer(socket);
+				const ws = WDIC[key] = new KKuTu.WebServer(socket);
 				JLog.info(`New web server #${key}`);
-				socket.on('close', function(){
+				socket.on('close', () => {
 					JLog.alert(`Exit web server #${key}`);
 					socket.removeAllListeners();
 					// 같은 키로 새 웹 서버가 이미 붙었다면 그 연결은 지우지 않는다.
@@ -473,7 +463,7 @@ exports.init = function(_SID, CHAN){
 				socket.close();
 				return;
 			}
-			MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).on(function($body){
+			MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).on(($body) => {
 				$c = new KKuTu.Client(socket, $body ? $body.profile : null, key);
 				$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
 				$c.remoteAddress = Blocker.getRemoteAddress(info);
@@ -487,13 +477,13 @@ exports.init = function(_SID, CHAN){
 					$c.socket.close();
 					return;
 				}
-				Blocker.checkIpBlock($c, function(){
-				$c.refresh().then(function(ref){
+				Blocker.checkIpBlock($c, () => {
+				$c.refresh().then((ref) => {
 					// 조회하는 동안 연결이 끊겼다면 유령 사용자가 남지 않도록 여기서 멈춘다.
 					if($c.socket.readyState !== 1) return;
 					/* Enhanced User Block System [S] */
 					let isBlockRelease = false;
-					var blockedUntilTs = Number(ref.blockedUntil);
+					let blockedUntilTs = Number(ref.blockedUntil);
 					if(isNaN(blockedUntilTs)) blockedUntilTs = 0;
 
 					if(ref.result == 444 && blockedUntilTs > 0 && blockedUntilTs < Date.now()) {
@@ -539,12 +529,12 @@ exports.init = function(_SID, CHAN){
 				}, true);
 			});
 		});
-		Server.on('error', function (err) {
-			JLog.warn("Error on ws: " + err.toString());
+		Server.on('error', (err) => {
+			JLog.warn(`Error on ws: ${err.toString()}`);
 		});
 		KKuTu.init(MainDB, DIC, ROOM, GUEST_PERMISSION, CHAN);
 	};
-};
+}
 
 /* Enhanced User Block System [S] */
 /* Enhanced User Block System [E] */
@@ -567,7 +557,7 @@ function joinNewUser($c) {
 	narrateFriends($c.id, $c.friends, "on");
 	KKuTu.publish('conn', {user: $c.getData()});
 	
-	JLog.info("New user #" + $c.id);
+	JLog.info(`New user #${$c.id}`);
 }
 
 KKuTu.onClientMessage = function ($c, msg) {
@@ -588,7 +578,7 @@ KKuTu.onClientMessage = function ($c, msg) {
 		if (msg.type === 'recaptcha') {
 			if ($c._recaptchaPending) return;
 			$c._recaptchaPending = true;
-			Recaptcha.verifyRecaptcha(msg.token, $c.remoteAddress, function (success) {
+			Recaptcha.verifyRecaptcha(msg.token, $c.remoteAddress, (success) => {
 				$c._recaptchaPending = false;
 				if ($c.passRecaptcha) return;
 				if (success) {
@@ -609,9 +599,9 @@ KKuTu.onClientMessage = function ($c, msg) {
 };
 
 function processClientRequest($c, msg) {
-	var stable = true;
-	var temp;
-	var now = (new Date()).getTime();
+	let stable = true;
+	let temp;
+	const now = (new Date()).getTime();
 	
 	switch (msg.type) {
 		case 'yell':
@@ -630,13 +620,11 @@ function processClientRequest($c, msg) {
 				return;
 			}
 			// 클라이언트가 보낸 값을 그대로 퍼뜨리지 않고, 웹 서버(/profile)가 검증해 저장한 값을 DB에서 다시 읽는다.
-			MainDB.users.findOne([ '_id', $c.id ]).limit([ 'nickname', true ], [ 'exordial', true ]).on(function($user){
-				var data, prevName;
-
+			MainDB.users.findOne([ '_id', $c.id ]).limit([ 'nickname', true ], [ 'exordial', true ]).on(($user) => {
 				if(!$user || DIC[$c.id] !== $c) return;
-				data = { id: $c.id };
+				const data = { id: $c.id };
 				if($user.nickname && $user.nickname != $c.nickname){
-					prevName = ($c.profile.title || $c.profile.name || "").replace(/\s/g, "");
+					const prevName = ($c.profile.title || $c.profile.name || "").replace(/\s/g, "");
 					if(DNAME[prevName] == $c.id) delete DNAME[prevName];
 					data.nickname = $user.nickname;
 				}
@@ -644,7 +632,7 @@ function processClientRequest($c, msg) {
 				if(!data.nickname && data.exordial === undefined) return;
 				$c.updateProfile(data);
 				if(data.nickname) DNAME[data.nickname.replace(/\s/g, "")] = $c.id;
-				for(let i in DIC) DIC[i].send('updateUser', data);
+				for(const i in DIC) DIC[i].send('updateUser', data);
 			});
 			break;
 		case 'talk':
@@ -666,7 +654,7 @@ function processClientRequest($c, msg) {
 			if (msg.whisper) {
 				if (typeof msg.whisper !== 'string') return;
 				msg.whisper.split(',').forEach(v => {
-					if (temp = DIC[DNAME[v]]) {
+					if ((temp = DIC[DNAME[v]])) {
 						temp.send('chat', {
 							from: $c.profile.title || $c.profile.name,
 							profile: $c.profile,
@@ -685,7 +673,7 @@ function processClientRequest($c, msg) {
 			if ($c.guest) return;
 			if ($c.id == msg.target) return;
 			if (Object.keys($c.friends).length >= 100) return $c.sendError(452);
-			if (temp = DIC[msg.target]) {
+			if ((temp = DIC[msg.target])) {
 				if (temp.guest) return $c.sendError(453);
 				if ($c._friend) return $c.sendError(454);
 				$c._friend = temp.id;
@@ -780,19 +768,17 @@ function processClientRequest($c, msg) {
 }
 
 KKuTu.onClientClosed = function($c, code){
-	var name;
-
 	if($c.socket) $c.socket.removeAllListeners();
 	// 같은 계정이 다시 접속해 DIC가 새 클라이언트로 바뀐 경우(408), 새 클라이언트의 정보를 지우면 안 된다.
 	if(DIC[$c.id] !== $c) return;
 	delete DIC[$c.id];
 	if($c._error != 409) MainDB.users.update([ '_id', $c.id ]).set([ 'server', "" ]).on();
 	if($c.profile){
-		name = ($c.profile.title || $c.profile.name || "").replace(/\s/g, "");
+		const name = ($c.profile.title || $c.profile.name || "").replace(/\s/g, "");
 		if(DNAME[name] == $c.id) delete DNAME[name];
 	}
 	if($c.friends) narrateFriends($c.id, $c.friends, "off");
 	KKuTu.publish('disconn', { id: $c.id });
 
-	JLog.alert("Exit #" + $c.id);
+	JLog.alert(`Exit #${$c.id}`);
 };

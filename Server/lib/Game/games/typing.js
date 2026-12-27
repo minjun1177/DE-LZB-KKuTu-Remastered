@@ -16,20 +16,20 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var Const = require('../../const');
-var TYL = require('./typing_const');
-var Lizard = require('../../sub/lizard');
-var DB;
-var DIC;
+import '../../const.js';
+import * as TYL from './typing_const.js';
+import * as Lizard from '../../sub/lizard.js';
+let DB;
+let DIC;
 
-var LONGWORD_MIN_LENGTH = 6;
-var LONGWORD_MAX_LENGTH = 12;
-var WORD_MIN_LENGTH = 2;
-var WORD_MAX_LENGTH = 5;
-var HARD_LENGTH = 4;
-var LIST_LENGTH = 200;
-var DOUBLE_VOWELS = [ 9, 10, 11, 14, 15, 16, 19 ];
-var DOUBLE_TAILS = [ 3, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18 ];
+const LONGWORD_MIN_LENGTH = 6;
+const LONGWORD_MAX_LENGTH = 12;
+const WORD_MIN_LENGTH = 2;
+const WORD_MAX_LENGTH = 5;
+const HARD_LENGTH = 4;
+const LIST_LENGTH = 200;
+const DOUBLE_VOWELS = [ 9, 10, 11, 14, 15, 16, 19 ];
+const DOUBLE_TAILS = [ 3, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18 ];
 
 // const KO_MORSE = {".-..":"ㄱ", "..-.":"ㄴ", "-...":"ㄷ", "...-":"ㄹ", "--":"ㅁ", ".--":"ㅂ", "--.":"ㅅ", "-.-":"ㅇ", ".--.":"ㅈ", "-.-.":"ㅊ", "-..-":"ㅋ", "--..":"ㅌ", "---":"ㅍ", ".---":"ㅎ", ".":"ㅏ", "..":"ㅑ", "-":"ㅓ", "...":"ㅕ", ".-":"ㅗ", "-.":"ㅛ", "....":"ㅜ", ".-.":"ㅠ", "-..":"ㅡ", "..-":"ㅣ", "--.-":"ㅐ", "-.--":"ㅔ" };
 // const EN_MORSE = { ".-": "a", "-...": "b", "-.-.": "c", "-..": "d", ".": "e", "..-.": "f", "--.": "g", "....": "h", "..": "i", ".---": "j", "-.-": "k", ".-..": "l", "--": "m", "-.": "n", "---": "o", ".--.": "p", "--.-": "q", ".-.": "r", "...": "s", "-": "t", "..-": "u", "...-": "v", ".--": "w", "-..-": "x", "-.--": "y", "--..": "z" };
@@ -40,23 +40,23 @@ var DOUBLE_TAILS = [ 3, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18 ];
 // const HANGUL_FINAL_COMBINE = { "ㄱㅅ":"ㄳ", "ㄴㅈ":"ㄵ", "ㄴㅎ":"ㄶ", "ㄹㄱ":"ㄺ", "ㄹㅁ":"ㄻ", "ㄹㅂ":"ㄼ", "ㄹㅅ":"ㄽ", "ㄹㅌ":"ㄾ", "ㄹㅍ":"ㄿ", "ㄹㅎ":"ㅀ", "ㅂㅅ":"ㅄ" };
 
 function traverse(func){
-	var my = this;
-	var i, o;
+	const my = this;
+	let o;
 	
-	for(i in my.game.seq){
+	for(const i in my.game.seq){
 		if(!(o = DIC[my.game.seq[i]])) continue;
 		if(!o.game) continue;
 		func(o);
 	}
 }
-exports.init = function(_DB, _DIC){
+export function init(_DB, _DIC){
 	DB = _DB;
 	DIC = _DIC;
-};
-exports.getTitle = function(){
-	var R = new Lizard.Tail();
-	var my = this;
-	var i, j;
+}
+export function getTitle(){
+	const R = new Lizard.Tail();
+	const my = this;
+	let i, j;
 	// LZB - Added longword option, 코딩초보이슈, 이상한 로직이 있을 수 있음
 	
 	// if (my.opts.proverb && my.opts.longword) { // 둘다 누르면 안된다... 하지만 랜덤으로 나오게 수정 <- 코딩초보이슈 가능은 하지만 긴 단어때 속담처럼 나오는 이슈
@@ -74,8 +74,8 @@ exports.getTitle = function(){
 	if(my.opts.proverb) pick(TYL.PROVERBS[my.rule.lang]); // 속담
 
 	else if (my.opts.longword) { // 긴 단어
-		DB.kkutu[my.rule.lang].find([ '_id', new RegExp(`^.{${LONGWORD_MIN_LENGTH},${LONGWORD_MAX_LENGTH}}$`) ], [ 'hit', { $gte: 1 } ]).limit(416).on(function($res){
-			pick($res.map(function(item){ return item._id; }));
+		DB.kkutu[my.rule.lang].find([ '_id', new RegExp(`^.{${LONGWORD_MIN_LENGTH},${LONGWORD_MAX_LENGTH}}$`) ], [ 'hit', { $gte: 1 } ]).limit(416).on(($res) => {
+			pick($res.map((item) => item._id));
 		});
 	}
 
@@ -84,16 +84,15 @@ exports.getTitle = function(){
 		pickHard();
 	}
 
-	else DB.kkutu[my.rule.lang].find([ '_id', new RegExp(`^.{${WORD_MIN_LENGTH},${WORD_MAX_LENGTH}}$`) ], [ 'hit', { $gte: 1 } ]).limit(416).on(function($res){ // 일반 단어
-		pick($res.map(function(item){ return item._id; }));
+	else DB.kkutu[my.rule.lang].find([ '_id', new RegExp(`^.{${WORD_MIN_LENGTH},${WORD_MAX_LENGTH}}$`) ], [ 'hit', { $gte: 1 } ]).limit(416).on(($res) => { // 일반 단어
+		pick($res.map((item) => item._id));
 	});
 	function pick(list){
-		var data = [];
-		var len = list.length;
-		var arr;
+		const data = [];
+		const len = list.length;
 		
 		for(i=0; i<my.round; i++){
-			arr = [];
+			const arr = [];
 			for(j=0; j<LIST_LENGTH; j++){
 				arr.push(list[Math.floor(Math.random() * len)]);
 			}
@@ -104,15 +103,14 @@ exports.getTitle = function(){
 	}
 
 	function pickHard(){ // LZB - Added hard word
-		var data = [];
-		var arr, tmp, k;
+		const data = [];
 
 		for (i=0; i<my.round; i++){
-			arr = [];
+			const arr = [];
 			for (j=0; j<LIST_LENGTH; j++){
 				// String.fromCharCode(44032 + Math.floor(Math.random() * (55203 - 44032 + 1)));
-				tmp = String.fromCharCode(44032 + Math.floor(Math.random() * (55203 - 44032 + 1)));
-				for (k=0; k<HARD_LENGTH - 1; k++){
+				let tmp = String.fromCharCode(44032 + Math.floor(Math.random() * (55203 - 44032 + 1)));
+				for (let k=0; k<HARD_LENGTH - 1; k++){
 					tmp = tmp.concat(String.fromCharCode(44032 + Math.floor(Math.random() * (55203 - 44032 + 1))));
 				}
 				arr.push(tmp);
@@ -123,14 +121,14 @@ exports.getTitle = function(){
 		R.go("①②③④⑤⑥⑦⑧⑨⑩");
 	}
 
-	traverse.call(my, function(o){
+	traverse.call(my, (o) => {
 		o.game.spl = 0;
 	});
 	return R;
-};
-exports.roundReady = function(){
-	var my = this;
-	var scores = {};
+}
+export function roundReady(){
+	const my = this;
+	const scores = {};
 	
 	if(!my.game.lists) return;
 	
@@ -144,32 +142,31 @@ exports.roundReady = function(){
 		}, true);
 		setTimeout(my.turnStart, 2400);
 	}else{
-		traverse.call(my, function(o){
+		traverse.call(my, (o) => {
 			scores[o.id] = Math.round(o.game.spl / my.round);
 		});
-		my.roundEnd({ scores: scores });
+		my.roundEnd({ scores });
 	}
-};
-exports.turnStart = function(){
-	var my = this;
+}
+export function turnStart(){
+	const my = this;
 	
 	my.game.late = false;
-	traverse.call(my, function(o){
+	traverse.call(my, (o) => {
 		o.game.miss = 0;
 		o.game.index = 0;
 		o.game.semi = 0;
 	});
 	my.game.qTimer = setTimeout(my.turnEnd, my.game.roundTime);
 	my.byMaster('turnStart', { roundTime: my.game.roundTime }, true);
-};
-exports.turnEnd = function(){
-	var my = this;
-	var spl = {};
-	var sv;
+}
+export function turnEnd(){
+	const my = this;
+	const spl = {};
 	
 	my.game.late = true;
-	traverse.call(my, function(o){
-		sv = (o.game.semi + o.game.index - o.game.miss) / my.time * 60;
+	traverse.call(my, (o) => {
+		const sv = (o.game.semi + o.game.index - o.game.miss) / my.time * 60;
 		spl[o.id] = Math.round(sv);
 		o.game.spl += sv;
 	});
@@ -178,10 +175,9 @@ exports.turnEnd = function(){
 		speed: spl
 	});
 	my.game._rrt = setTimeout(my.roundReady, (my.game.round == my.round) ? 3000 : 10000);
-};
-exports.submit = function(client, text){
-	var my = this;
-	var score;
+}
+export function submit(client, text){
+	const my = this;
 	// var originalText = text;
 	// var morseDecoded;
 	// var morseMap;
@@ -209,7 +205,7 @@ exports.submit = function(client, text){
 	// }
 
 	if(my.game.clist[client.game.index] == text){
-		score = my.getScore(text);
+		const score = my.getScore(text);
 		
 		client.game.semi += score;
 		client.game.score += score;
@@ -217,7 +213,7 @@ exports.submit = function(client, text){
 			target: client.id,
 			ok: true,
 			value: text,
-			score: score
+			score
 		}, true);
 		client.invokeWordPiece(text, 0.5);
 	}else{
@@ -225,20 +221,20 @@ exports.submit = function(client, text){
 		client.send('turnEnd', { error: true });
 	}
 	if(!my.game.clist[++client.game.index]) client.game.index = 0;
-};
-exports.getScore = function(text){
-	var my = this;
-	var i, len = text.length;
-	var r = 0, s, t;
+}
+export function getScore(text){
+	const my = this;
+	const len = text.length;
+	let r = 0;
 	
 	switch(my.rule.lang){
 		case 'ko':
-			for(i=0; i<len; i++){
-				s = text.charCodeAt(i);
+			for(let i=0; i<len; i++){
+				const s = text.charCodeAt(i);
 				if(s < 44032){
 					r++;
 				}else{
-					t = (s - 44032) % 28;
+					const t = (s - 44032) % 28;
 					r += t ? 3 : 2;
 					if(DOUBLE_VOWELS.includes(Math.floor(((text.charCodeAt(i) - 44032) % 588) / 28))) r++;
 					if(DOUBLE_TAILS.includes(t)) r++;
@@ -248,7 +244,7 @@ exports.getScore = function(text){
 		case 'en': return len;
 		default: return r;
 	}
-};
+}
 function escapeHTML(str) {
     return (str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }

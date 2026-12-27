@@ -1,7 +1,7 @@
 // The lobby end to end. Run: npm run test:e2e
 import assert from 'node:assert/strict';
-import { after, before, describe, test } from 'node:test';
-import { Player, connect, sleep, startStack, until } from './harness.mjs';
+import { after, before, test } from 'node:test';
+import { Player, connect, sleep, startStack, until } from './harness.js';
 
 let stack;
 before(async () => { stack = await startStack(); });

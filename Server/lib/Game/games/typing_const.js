@@ -16,20 +16,14 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-﻿var File = require('fs');
+import File from 'node:fs';
+import Path from 'node:path';
 
-exports.PROVERBS = {
+export const PROVERBS = {
 	'ko': [],
 	'en': []
 };
 
-File.readFile(`${__dirname}/../../data/proverbs.txt`, function(err, res){
-	if(err) throw Error(err.toString());
-	var db = res.toString().split('~~~');
-	
-	db.forEach(function(item){
-		var lang = item.slice(0, 2);
-		
-		exports.PROVERBS[lang] = item.slice(3).split('\n');	
-	});
-});
+for(const item of File.readFileSync(Path.resolve(import.meta.dirname, "../../data/proverbs.txt"), 'utf8').split('~~~')){
+	PROVERBS[item.slice(0, 2)] = item.slice(3).split('\n');
+}

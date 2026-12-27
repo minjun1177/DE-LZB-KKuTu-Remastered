@@ -18,15 +18,15 @@
 
 const DEBUG = true;
 
-var _Escape = require("pg-escape");
-var Escape = function(str){
-	var i = 1;
-	var args = arguments;
+import _Escape from 'pg-escape';
+const Escape = function(str){
+	let i = 1;
+	const args = arguments;
 	
-	return str.replace(/%([%sILQkKV])/g, function(_, type){
+	return str.replace(/%([%sILQkKV])/g, (_, type) => {
 		if ('%' == type) return '%';
 
-		var arg = args[i++];
+		const arg = args[i++];
 		switch (type) {
 		  case 's': return _Escape.string(arg);
 		  case 'I': return _Escape.ident(arg);
@@ -38,37 +38,35 @@ var Escape = function(str){
 		}
 	});
 };
-var Lizard = require('./lizard');
-var JLog = require('./jjlog');
+import * as Lizard from './lizard.js';
+import * as JLog from './jjlog.js';
 
 // (JSON ENDPOINT) KEY
 _Escape.asSKey = function(val){
-	var c;
-	
 	if(val.indexOf(".") == -1) return _Escape.asKey(val);
-	c = val.split('.').map(function(item, x){ return x ? _Escape.literal(item) : _Escape.ident(item); });
+	const c = val.split('.').map((item, x) => x ? _Escape.literal(item) : _Escape.ident(item));
 	
-	return c.slice(0, c.length - 1).join('->') + '->>' + c[c.length - 1];
+	return `${c.slice(0, c.length - 1).join('->')  }->>${c[c.length - 1]}`;
 };
 // KEY
 _Escape.asKey = function(val){
 	if(val.indexOf(".") == -1){
-		var v = _Escape.ident(val);
+		const v = _Escape.ident(val);
 		
 		if(v.charAt(0) == "\"") return v;
-		else return "\"" + v + "\"";
+		else return `"${v  }"`;
 	}
-	var ar = val.split('.'), aEnd = ar.pop();
+	const ar = val.split('.'), aEnd = ar.pop();
 	
-	return ar.map(function(item, x){ return x ? `'${_Escape.literal(item)}'` : _Escape.ident(item); }).join('->') + `->>'${aEnd}'`;
+	return `${ar.map((item, x) => x ? `'${_Escape.literal(item)}'` : _Escape.ident(item)).join('->')  }->>'${aEnd}'`;
 };
 // VALUE
 _Escape.asValue = function(val){
-	var type = typeof val;
+	const type = typeof val;
 	
 	// Converting null to JSON stores the string 'null', making cleared ban reasons appear populated.
 	if(val === null || val === undefined) return "NULL";
-	if(val instanceof Array) return _Escape.literal("{" + val.join(',') + "}");
+	if(val instanceof Array) return _Escape.literal(`{${val.join(',')  }}`);
 	if(type == 'number') return val;
 	if(type == 'string') return _Escape.literal(val);
 	return _Escape.literal(JSON.stringify(val));
@@ -76,34 +74,36 @@ _Escape.asValue = function(val){
 
 global.getType = function(obj){
 	if(obj === undefined) return "";
-	var s = obj.constructor.toString();
+	const s = obj.constructor.toString();
 	
 	return s.slice(9, s.indexOf("("));
 };
 function query(_q){
-	var i, res = [];
+	const res = [];
 	
-	for(i in _q) if(_q[i]) res.push(_q[i]);
+	for(const i in _q) if(_q[i]) res.push(_q[i]);
 	
 	return res;
 }
 function oQuery(_q){
-	var i, res = [];
+	const res = [];
 	
-	for(i in _q) if(_q[i]) res.push([ i, _q[i] ]);
+	for(const i in _q) if(_q[i]) res.push([ i, _q[i] ]);
 	
 	return res;
 }
 function uQuery(q, id){
-	var i, res = [], noId = true;
+	const res = [];
+	let noId = true;
 	
-	for(i in q){
-		var c = q[i][0];
+	for(const i in q){
+		let c = q[i][0];
 		
 		if(q[i][0] == "_id"){
 			noId = false;
 		}else if(c.split) if((c = c.split('.')).length > 1){
-			var jo = {}, j = jo;
+			const jo = {};
+			let j = jo;
 			
 			q[i][0] = c.shift();
 			while(c.length > 1){
@@ -120,7 +120,7 @@ function uQuery(q, id){
 function sqlSelect(q){
 	if(!Object.keys(q).length) return "*";
 	
-	return q.map(function(item){
+	return q.map((item) => {
 		if(!item[1]) throw new Error(item[0]);
 		return Escape("%K", item[0]);
 	}).join(', ');
@@ -135,8 +135,8 @@ function sqlWhere(q){
 	}
 	
 	function wSearch(item){
-		var c;
-		var k = whereKey(item[0]);
+		let c;
+		const k = whereKey(item[0]);
 		
 		if(item[1] === null) return Escape("%s IS NULL", k);
 		if((c = item[1]['$not']) !== undefined) return Escape("NOT (%s)", wSearch([ item[0], c ]));
@@ -149,11 +149,11 @@ function sqlWhere(q){
 		if((c = item[1]['$gte']) !== undefined) return Escape("%s>=%V", k, c);
 		if((c = item[1]['$in']) !== undefined){
 			if(!c.length) return "FALSE";
-			return Escape("%s IN (%s)", k, c.map(function(i){ return Escape("%V", i); }).join(','));
+			return Escape("%s IN (%s)", k, c.map((i) => Escape("%V", i)).join(','));
 		}
 		if((c = item[1]['$nin']) !== undefined){
 			if(!c.length) return "TRUE";
-			return Escape("%s NOT IN (%s)", k, c.map(function(i){ return Escape("%V", i); }).join(','));
+			return Escape("%s NOT IN (%s)", k, c.map((i) => Escape("%V", i)).join(','));
 		}
 		if(item[1] instanceof RegExp) return Escape("%s ~ %L", k, item[1].source);
 		return Escape("%s=%V", k, item[1]);
@@ -165,7 +165,7 @@ function sqlSet(q, inc){
 		JLog.warn("[sqlSet] Invalid query.");
 		return null;
 	}
-	var doN = inc ? function(k, v){
+	const doN = inc ? function(k, v){
 		return Escape("%K=%K+%V", k, k, v);
 	} : function(k, v){
 		return Escape("%K=%V", k, v);
@@ -175,8 +175,8 @@ function sqlSet(q, inc){
 	} : function(k, p, ok, v){
 		return Escape("%K=jsonb_set(%K,%V,%V,true)", k, k, p, v);
 	}
-	return q.map(function(item){
-		var c = item[0].split('.');
+	return q.map((item) => {
+		const c = item[0].split('.');
 		
 		if(c.length == 1){
 			return doN(item[0], item[1]);
@@ -190,25 +190,17 @@ function sqlSet(q, inc){
 	}).join(', ');
 }
 function sqlIK(q){
-	return q.map(function(item){
-		return Escape("%K", item[0]);
-	}).join(', ');
+	return q.map((item) => Escape("%K", item[0])).join(', ');
 }
 function sqlIV(q){
-	return q.map(function(item){
-		return Escape("%V", item[1]);
-	}).join(', ');
+	return q.map((item) => Escape("%V", item[1])).join(', ');
 }
 function isDataAvailable(data, chk){
-	var i, j;
-	var path;
-	var cursor;
-	
 	if(data == null) return false;
-	for(i in chk){
-		cursor = data;
-		path = i.split(".");
-		for(j in path){
+	for(const i in chk){
+		let cursor = data;
+		const path = i.split(".");
+		for(const j in path){
 			if(cursor[path[j]] === null) return false;
 			if(cursor.hasOwnProperty(path[j]) == chk[i]) cursor = data[path[j]];
 			else return false;
@@ -217,55 +209,55 @@ function isDataAvailable(data, chk){
 	
 	return true;
 }
-exports.Agent = function(type, origin){
-	var my = this;
+export function Agent(type, origin){
+	const my = this;
 	
 	this.RedisTable = function(key){
-		var my = this;
+		const my = this;
 		
 		// A Redis failure must not stop a game, so it is logged and treated as "no data".
 		function run(command, onDone){
-			command.then(onDone, function(err){
-				JLog.error("Error from Redis: " + err);
+			command.then(onDone, (err) => {
+				JLog.error(`Error from Redis: ${err}`);
 				onDone(null);
 			});
 		}
 		// Scores have always been sent to the client as strings.
 		function toList(items, rank){
-			return items.map(function(item){ return { id: item.value, rank: rank++, score: String(item.score) }; });
+			return items.map((item) => ({ id: item.value, rank: rank++, score: String(item.score) }));
 		}
 		my.putGlobal = function(id, score){
-			var R = new Lizard.Tail();
+			const R = new Lizard.Tail();
 			
-			run(origin.zAdd(key, { score: score, value: id }), function(){
+			run(origin.zAdd(key, { score, value: id }), () => {
 				R.go(id);
 			});
 			return R;
 		};
 		my.getGlobal = function(id){
-			var R = new Lizard.Tail();
+			const R = new Lizard.Tail();
 			
-			run(origin.zRevRank(key, id), function(res){
+			run(origin.zRevRank(key, id), (res) => {
 				R.go(res);
 			});
 			return R;
 		};
 		my.getPage = function(pg, lpp){
-			var R = new Lizard.Tail();
+			const R = new Lizard.Tail();
 			
-			run(origin.zRangeWithScores(key, pg * lpp, (pg + 1) * lpp - 1, { REV: true }), function(res){
+			run(origin.zRangeWithScores(key, pg * lpp, (pg + 1) * lpp - 1, { REV: true }), (res) => {
 				R.go({ page: pg, data: toList(res || [], pg * lpp) });
 			});
 			return R;
 		};
 		my.getSurround = function(id, rv){
-			var R = new Lizard.Tail();
+			const R = new Lizard.Tail();
 			
 			rv = rv || 8;
-			run(origin.zRevRank(key, id), function(res){
-				var from = Math.max(0, (Number(res) || 0) - Math.round(rv / 2 + 1));
+			run(origin.zRevRank(key, id), (res) => {
+				const from = Math.max(0, (Number(res) || 0) - Math.round(rv / 2 + 1));
 				
-				run(origin.zRangeWithScores(key, from, from + rv - 1, { REV: true }), function(res){
+				run(origin.zRangeWithScores(key, from, from + rv - 1, { REV: true }), (res) => {
 					R.go({ target: id, data: toList(res || [], from) });
 				});
 			});
@@ -273,9 +265,9 @@ exports.Agent = function(type, origin){
 		};
 	};
 	this.PostgresTable = function(col){
-		var my = this;
-		var pointer = function(mode, q, flag){
-			var _my = this;
+		const my = this;
+		const pointer = function(mode, q, flag){
+			const _my = this;
 			/* on: 입력받은 쿼리를 실행시킨다.
 				@f		콜백 함수
 				@chk	정보가 유효할 조건
@@ -285,14 +277,14 @@ exports.Agent = function(type, origin){
 			_my.sorts = null;
 			
 			this.on = function(f, chk, onFail){
-				var sql;
-				var sq = _my.second['$set'];
-				var uq;
+				let sql;
+				let sq = _my.second['$set'];
+				let uq;
 				
 				function preCB(err, res){
 					if(err){
-						JLog.error("Error when querying: "+sql);
-						JLog.error("Context: "+err.toString());
+						JLog.error(`Error when querying: ${sql}`);
+						JLog.error(`Context: ${err.toString()}`);
 						if(onFail){
 							JLog.log("onFail calling...");
 							onFail(err);
@@ -304,7 +296,7 @@ exports.Agent = function(type, origin){
 							if(res.rows) res = res.rows[0];
 						}else if(res.rows){
 							// 영향받은 행 수를 확인할 수 있도록 배열에 rowCount를 붙여 둔다. (낙관적 잠금 등에 사용)
-							var rowCount = res.rowCount;
+							const rowCount = res.rowCount;
 							res = res.rows;
 							// for...in 으로 결과를 도는 코드가 많으므로 열거되지 않는 속성으로 붙인다.
 							Object.defineProperty(res, 'rowCount', { value: rowCount, enumerable: false });
@@ -318,8 +310,8 @@ exports.Agent = function(type, origin){
 							if(isDataAvailable(doc, chk)) f(doc);
 							else{
 								if(onFail) onFail(doc);
-								else if(DEBUG) throw new Error("The data from "+mode+"["+JSON.stringify(q)+"] was not available.");
-								else JLog.warn("The data from ["+JSON.stringify(q)+"] was not available. Callback has been canceled.");
+								else if(DEBUG) throw new Error(`The data from ${mode}[${JSON.stringify(q)}] was not available.`);
+								else JLog.warn(`The data from [${JSON.stringify(q)}] was not available. Callback has been canceled.`);
 							}
 						}else f(doc);
 					}
@@ -330,9 +322,7 @@ exports.Agent = function(type, origin){
 					case "find":
 						sql = Escape("SELECT %s FROM %I", sqlSelect(_my.second), col);
 						if(q) sql += Escape(" WHERE %s", sqlWhere(q));
-						if(_my.sorts) sql += Escape(" ORDER BY %s", _my.sorts.map(function(item){
-							return item[0] + ((item[1] == 1) ? ' ASC' : ' DESC');
-						}).join(','));
+						if(_my.sorts) sql += Escape(" ORDER BY %s", _my.sorts.map((item) => item[0] + ((item[1] == 1) ? ' ASC' : ' DESC')).join(','));
 						if(_my.findLimit) sql += Escape(" LIMIT %V", _my.findLimit);
 						break;
 					case "insert":
@@ -361,7 +351,7 @@ exports.Agent = function(type, origin){
 						sql = Escape("ALTER TABLE %I ADD COLUMN %K %I", col, q[0], q[1]);
 						break;
 					default:
-						JLog.warn("Unhandled mode: " + mode);
+						JLog.warn(`Unhandled mode: ${mode}`);
 				}
 				if(!sql) return JLog.warn("SQL is undefined. This call will be ignored.");
 				origin.query(sql, preCB);
@@ -421,9 +411,9 @@ exports.Agent = function(type, origin){
 			return new pointer("createColumn", [ name, type ]);
 		};
 		my.direct = function(q, f){
-			JLog.warn("Direct query: " + q);
+			JLog.warn(`Direct query: ${q}`);
 			origin.query(q, f);
 		};
 	};
 	this.Table = this[`${type}Table`];
-};
+}

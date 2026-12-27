@@ -3,10 +3,10 @@
  * You can see this file in <https://github.com/minjun1177/DE-LZB-KKuTu>
  */
 
-var JLog = require('./jjlog');
-var GLOBAL = require('./global.json');
-const { WebhookClient, EmbedBuilder } = require('discord.js');
-let UseDiscordWebhook = GLOBAL.USE_DISCORD_WEBHOOK && GLOBAL.DISCORD_WEBHOOK_URL && GLOBAL.DISCORD_WEBHOOK_URL.startsWith("https://discord.com/api/webhooks/");
+import * as JLog from './jjlog.js';
+import GLOBAL from './global.json' with { type: 'json' };
+import { WebhookClient, EmbedBuilder } from 'discord.js';
+const UseDiscordWebhook = GLOBAL.USE_DISCORD_WEBHOOK && GLOBAL.DISCORD_WEBHOOK_URL && GLOBAL.DISCORD_WEBHOOK_URL.startsWith("https://discord.com/api/webhooks/");
 const FIELD_MAX = 1000; // Discord 임베드 필드 최대 1024자 (코드 블록 기호 여유분 포함)
 
 /**
@@ -23,7 +23,7 @@ function dispatch(buildEmbed){
             username: GLOBAL.DISCORD_WEBHOOK_NICKNAME || 'KKuTu Alert',
             avatarURL: GLOBAL.DISCORD_AVATAR || 'https://i.imgur.com/AfFp7pu.png',
             embeds: [embed],
-        }).catch(function(error){
+        }).catch((error) => {
             JLog.warn(`Error on sending Discord webhook: ${error}`);
         });
     } catch (error) {
@@ -31,25 +31,25 @@ function dispatch(buildEmbed){
     }
 }
 function clip(value, fallback){
-    var text = String(value == null ? "" : value);
+    let text = String(value == null ? "" : value);
 
-    if (text.length > FIELD_MAX) text = text.slice(0, FIELD_MAX - 3) + "...";
+    if (text.length > FIELD_MAX) text = `${text.slice(0, FIELD_MAX - 3)  }...`;
     return text || fallback || "-";
 }
 
-exports.SendWebhookOnTalk = function(profile, msg, place, isrobot) {
+export function SendWebhookOnTalk(profile, msg, place, isrobot) {
     if (!UseDiscordWebhook) return;
-    var prefix = isrobot ? (GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "[Robot]" : "[로봇]") : "";
-    var nickname = (profile && (profile.nickname || profile.title || profile.name || profile.id)) || "Unknown";
+    const prefix = isrobot ? (GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "[Robot]" : "[로봇]") : "";
+    let nickname = (profile && (profile.nickname || profile.title || profile.name || profile.id)) || "Unknown";
     
     nickname = String(nickname).slice(0, 100); // 닉네임은 100자로 제한
-    var placeText = String(place == null ? "-" : place).slice(0, 100);
-    var msgText = String(msg == null ? "" : msg);
+    const placeText = String(place == null ? "-" : place).slice(0, 100);
+    let msgText = String(msg == null ? "" : msg);
 
-    if(msgText.length > FIELD_MAX - 10) msgText = msgText.slice(0, FIELD_MAX - 13) + "...";
+    if(msgText.length > FIELD_MAX - 10) msgText = `${msgText.slice(0, FIELD_MAX - 13)  }...`;
 
     dispatch(() => new EmbedBuilder()
-        .setTitle( GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? `${prefix ? prefix + " " : ""}${nickname} send a chat.`.slice(0,256) :`${prefix ? prefix + " " : ""}${nickname}님이 채팅을 입력하셨습니다.`.slice(0, 256))
+        .setTitle( GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? `${prefix ? `${prefix  } ` : ""}${nickname} send a chat.`.slice(0,256) :`${prefix ? `${prefix  } ` : ""}${nickname}님이 채팅을 입력하셨습니다.`.slice(0, 256))
         .addFields(
             { name: GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Place" : "장소", value: placeText },
             { name: GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Message" : "내용", value: `\`\`\`${msgText || "(empty)"}\`\`\`` },
@@ -59,10 +59,10 @@ exports.SendWebhookOnTalk = function(profile, msg, place, isrobot) {
         .setFooter({ text: GLOBAL.DISCORD_WEBHOOK_NICKNAME || 'KKuTu Alert', iconURL: GLOBAL.DISCORD_AVATAR || 'https://i.imgur.com/AfFp7pu.png' })
         .setTimestamp());
 }
-exports.SendWebhookOnDeleteRoom = function(roomid) {
+export function SendWebhookOnDeleteRoom(roomid) {
     if (!UseDiscordWebhook) return;
     
-    var roomidText = String(roomid || "").slice(0, FIELD_MAX);
+    const roomidText = String(roomid || "").slice(0, FIELD_MAX);
 
     dispatch(() => new EmbedBuilder()
         .setTitle(GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Room Deleted" : "방 삭제됨")
@@ -72,19 +72,19 @@ exports.SendWebhookOnDeleteRoom = function(roomid) {
         .setColor(0xE74C3C)
         .setTimestamp());
 }
-exports.SendWebhookOnRoomsetting = function(roomid, passwd, mode, opts) { // TODO - modify에 JSON정보 확인안됨 - 해결
+export function SendWebhookOnRoomsetting(roomid, passwd, mode, opts) { // TODO - modify에 JSON정보 확인안됨 - 해결
     if (!UseDiscordWebhook) return;
 
     // 필드 값 길이 제한 (Discord embed field max 1024 chars)
-    var roomidText = String(roomid || "").slice(0, FIELD_MAX);
-    var passwdText = String(passwd || "").slice(0, FIELD_MAX);
-    var modeText = String(mode || "").slice(0, FIELD_MAX);
-    var optsText = "";
+    const roomidText = String(roomid || "").slice(0, FIELD_MAX);
+    const passwdText = String(passwd || "").slice(0, FIELD_MAX);
+    const modeText = String(mode || "").slice(0, FIELD_MAX);
+    let optsText = "";
     
     if (opts) {
         try {
             optsText = JSON.stringify(opts);
-            if (optsText.length > FIELD_MAX - 10) optsText = optsText.slice(0, FIELD_MAX - 13) + "...";
+            if (optsText.length > FIELD_MAX - 10) optsText = `${optsText.slice(0, FIELD_MAX - 13)  }...`;
         } catch(e) {
             optsText = "[Invalid Options]";
         }
@@ -101,12 +101,12 @@ exports.SendWebhookOnRoomsetting = function(roomid, passwd, mode, opts) { // TOD
         .setColor(0x2ECC71)
         .setTimestamp());
 }
-exports.SendWebhookOnRoomJoin = function(roomid, targetid, passwd) {
+export function SendWebhookOnRoomJoin(roomid, targetid, passwd) {
     if (!UseDiscordWebhook) return;
     
-    var roomidText = String(roomid || "").slice(0, FIELD_MAX);
-    var targetidText = String(targetid || "").slice(0, FIELD_MAX);
-    var passwdText = String(passwd || "").slice(0, FIELD_MAX);
+    const roomidText = String(roomid || "").slice(0, FIELD_MAX);
+    const targetidText = String(targetid || "").slice(0, FIELD_MAX);
+    const passwdText = String(passwd || "").slice(0, FIELD_MAX);
 
     dispatch(() => new EmbedBuilder()
         .setTitle(GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Room Joined" : "방 입장됨")
@@ -118,11 +118,11 @@ exports.SendWebhookOnRoomJoin = function(roomid, targetid, passwd) {
         .setColor(0x9B59B6)
         .setTimestamp());
 }
-exports.SendWebhookOnGameStart = function(roomid, round, mode) {
+export function SendWebhookOnGameStart(roomid, round, mode) {
     if (!UseDiscordWebhook) return;
     
-    var roomidText = String(roomid || "").slice(0, FIELD_MAX);
-    var modeText = String(mode || "").slice(0, FIELD_MAX);
+    const roomidText = String(roomid || "").slice(0, FIELD_MAX);
+    const modeText = String(mode || "").slice(0, FIELD_MAX);
 
     dispatch(() => new EmbedBuilder()
         .setTitle(GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Game Started" : "게임 시작됨")
@@ -134,11 +134,11 @@ exports.SendWebhookOnGameStart = function(roomid, round, mode) {
         .setColor(0x1ABC9C)
         .setTimestamp());
 }
-exports.SendWebhookOnGameEnd = function(roomid, resultCount, userCount) {
+export function SendWebhookOnGameEnd(roomid, resultCount, userCount) {
     if (!UseDiscordWebhook) return;
     
-    var roomidText = String(roomid || "").slice(0, FIELD_MAX);
-    var resultCountText = String(resultCount || "").slice(0, FIELD_MAX);
+    const roomidText = String(roomid || "").slice(0, FIELD_MAX);
+    const resultCountText = String(resultCount || "").slice(0, FIELD_MAX);
 
     dispatch(() => new EmbedBuilder()
         .setTitle(GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Game Ended" : "게임 종료됨")
@@ -150,10 +150,10 @@ exports.SendWebhookOnGameEnd = function(roomid, resultCount, userCount) {
         .setColor(0x34495E)
         .setTimestamp());
 }
-exports.SendWebhookOnRoundEnd = function(roomid, round) {
+export function SendWebhookOnRoundEnd(roomid, round) {
     if (!UseDiscordWebhook) return;
     
-    var roomidText = String(roomid || "").slice(0, FIELD_MAX);
+    const roomidText = String(roomid || "").slice(0, FIELD_MAX);
 
     dispatch(() => new EmbedBuilder()
         .setTitle(GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Round Ended" : "라운드 종료됨")
@@ -164,12 +164,12 @@ exports.SendWebhookOnRoundEnd = function(roomid, round) {
         .setColor(0x8E44AD)
         .setTimestamp());
 }
-exports.SendWebhookOnRoomLeave = function(roomid, targetid, removed) {
+export function SendWebhookOnRoomLeave(roomid, targetid, removed) {
     if (!UseDiscordWebhook) return;
     
-    var roomidText = String(roomid || "").slice(0, FIELD_MAX);
-    var targetidText = String(targetid || "").slice(0, FIELD_MAX);
-    var removedText = removed ? (GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Yes" : "예") : (GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "No" : "아니오");
+    const roomidText = String(roomid || "").slice(0, FIELD_MAX);
+    const targetidText = String(targetid || "").slice(0, FIELD_MAX);
+    const removedText = removed ? (GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Yes" : "예") : (GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "No" : "아니오");
 
     dispatch(() => new EmbedBuilder()
         .setTitle(GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH ? "Room Left" : "방 퇴장됨")
@@ -181,7 +181,7 @@ exports.SendWebhookOnRoomLeave = function(roomid, targetid, removed) {
         .setColor(0xE67E22)
         .setTimestamp());
 }
-exports.sendDiscordWebhookOnUserJoin = function(usernickname, userid, iseng) {
+export function sendDiscordWebhookOnUserJoin(usernickname, userid, iseng) {
     // JLog.info(`${whurl} ${usernickname} ${userid} ${iseng}`);
     dispatch(() => new EmbedBuilder()
         .setTitle(iseng ? "A new user has joined!" : "새로운 사용자가 접속했습니다!")
@@ -190,35 +190,35 @@ exports.sendDiscordWebhookOnUserJoin = function(usernickname, userid, iseng) {
         .setColor(0x00AE86)
         .setTimestamp());
 }
-exports.sendDiscordWebhookOnUserBan = function(userid, reason, day, iseng) {
+export function sendDiscordWebhookOnUserBan(userid, reason, day, iseng) {
     dispatch(() => new EmbedBuilder()
         .setTitle(iseng ? "A user has been banned." : "사용자가 차단되었습니다.")
         .setDescription(clip(iseng ? `**${userid}**\nReason: ${reason}\nDuration: ${day} day(s)` : `**${userid}**\n사유: ${reason}\n기간: ${day}일`))
         .setColor(0xFF0000)
         .setTimestamp());
 }
-exports.sendDiscordWebhookOnIPBan = function(ipAddr, reason, day, iseng) {
+export function sendDiscordWebhookOnIPBan(ipAddr, reason, day, iseng) {
     dispatch(() => new EmbedBuilder()
         .setTitle(iseng ? "An IP address has been banned." : "IP 주소가 차단되었습니다.")
         .setDescription(clip(iseng ? `**${ipAddr}**\nReason: ${reason}\nDuration: ${day} day(s)` : `**${ipAddr}**\n사유: ${reason}\n기간: ${day}일`))
         .setColor(0xFF0000)
         .setTimestamp());
 }
-exports.sendDiscordWebhookOnUserUnban = function(userid, iseng) {
+export function sendDiscordWebhookOnUserUnban(userid, iseng) {
     dispatch(() => new EmbedBuilder()
         .setTitle(iseng ? "A user has been unbanned." : "사용자 차단이 해제되었습니다.")
         .setDescription(`**${userid}**`)
         .setColor(0x00FF00)
         .setTimestamp());
 }
-exports.sendDiscordWebhookOnIPUnban = function(ipAddr, iseng) {
+export function sendDiscordWebhookOnIPUnban(ipAddr, iseng) {
     dispatch(() => new EmbedBuilder()
         .setTitle(iseng ? "An IP address has been unbanned." : "IP 주소 차단이 해제되었습니다.")
         .setDescription(`**${ipAddr}**`)
         .setColor(0x00FF00)
         .setTimestamp());
 }
-exports.sendDiscordWebhookOnAutoban = function(userid, ipAddr, reason, iseng) {
+export function sendDiscordWebhookOnAutoban(userid, ipAddr, reason, iseng) {
     dispatch(() => new EmbedBuilder()
         .setTitle(iseng ? "A user has been automatically banned." : "사용자가 자동으로 차단되었습니다.")
         .addFields(
@@ -229,7 +229,7 @@ exports.sendDiscordWebhookOnAutoban = function(userid, ipAddr, reason, iseng) {
         .setColor(0xFF4500)
         .setTimestamp());
 }
-exports.sendDiscordWebhookOnJoinBaneduser = function(userid, ipAddr, reason, day, iseng) {
+export function sendDiscordWebhookOnJoinBaneduser(userid, ipAddr, reason, day, iseng) {
     dispatch(() => new EmbedBuilder()
         .setTitle(iseng ? "A banned user has attempted to join." : "차단된 사용자가 접속을 시도했습니다.")
         .addFields(

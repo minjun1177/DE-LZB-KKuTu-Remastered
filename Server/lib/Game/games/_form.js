@@ -16,43 +16,40 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-﻿var Const = require('../../const');
-var Lizard = require('../../sub/lizard');
-var DB;
-var DIC;
-var ROOM;
+import '../../const.js';
+import * as Lizard from '../../sub/lizard.js';
 
-exports.init = function(_DB, _DIC, _ROOM){
-	DB = _DB;
-	DIC = _DIC;
-	ROOM = _ROOM;
-};
-exports.getTitle = function(){
-	var R = new Lizard.Tail();
-	var my = this;
+export function init(_DB, _DIC, _ROOM){
+	const DB = _DB;
+	const DIC = _DIC;
+	const ROOM = _ROOM;
+}
+export function getTitle(){
+	const R = new Lizard.Tail();
+	const my = this;
 	
 	return R;
-};
-exports.roundReady = function(){
-	var my = this;
+}
+export function roundReady(){
+	const my = this;
 	
-};
-exports.turnStart = function(){
-	var my = this;
+}
+export function turnStart(){
+	const my = this;
 	
-};
-exports.turnEnd = function(){
-	var my = this;
+}
+export function turnEnd(){
+	const my = this;
 	
-};
-exports.submit = function(client, text, data){
-	var my = this;
+}
+export function submit(client, text, data){
+	const my = this;
 	
-};
-exports.getScore = function(text, delay){
-	var my = this;
+}
+export function getScore(text, delay){
+	const my = this;
 	
 	
 
 	return 0;
-};
+}
