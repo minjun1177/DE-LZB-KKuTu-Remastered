@@ -570,6 +570,8 @@ KKuTu.onClientMessage = function ($c, msg) {
 		return;
 	}
 	
+	// Clients that were refused or replaced can still send until their socket is closed.
+	if (DIC[$c.id] !== $c) return;
 	if ($c.passRecaptcha) {
 		processClientRequest($c, msg);
 	} else {
@@ -584,7 +586,7 @@ async function checkRecaptcha($c, msg){
 	const success = await Recaptcha.verifyRecaptcha(msg.token, $c.remoteAddress);
 	
 	$c._recaptchaPending = false;
-	if ($c.passRecaptcha) return;
+	if ($c.passRecaptcha || DIC[$c.id] !== $c) return;
 	if (success) {
 		$c.passRecaptcha = true;
 
