@@ -32,7 +32,8 @@ function send(type, data, toMaster){
 	}else $data._sameTalk = 0;
 	$data._talkValue = r.value;*/
 	
-	if(type != "test") if(spamCount++ > 10){
+	// Drawing sends many messages by design; the server limits those itself.
+	if(type != "test" && type != "drawingStroke") if(spamCount++ > 10){
 		if(++spamWarning >= 3) return subj.close();
 		spamCount = 5;
 	}

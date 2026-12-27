@@ -54,7 +54,7 @@ $lib.Drawing.turnStart = function (data, spec) {
     } else {
       $('#drawing-line-width').change(function () {
         console.log(this.value)
-        $stage.game.canvas.freeDrawingBrush.width = this.value
+        $stage.game.canvas.freeDrawingBrush.width = Number(this.value)
       })
       $('#drawing-color').change(function () {
         console.log(this.value)
@@ -174,57 +174,51 @@ $lib.Drawing.drawDisplay = function () {
 
   $('#drawing-line-width').val(20)
   $('#drawing-color').val('#000000')
-  $data._remoteStroke = null
+  $data._remoteStroke = false
 
   if ($data._isPainter) {
+    // Every point the brush uses is sent, in small groups to keep the message count low.
+    const DRAW_SEND_INTERVAL = 50
     let drawingDown = false
-    let lastSendAt = 0
-    const DRAW_SEND_INTERVAL = 130
-    const DRAW_SEND_MIN_DISTANCE = 3.5
-    let lastSentPoint = null
+    let points = []
+    let sendTimer = null
 
-    function sendStroke(phase, point){
-      const width = Number(canvas.freeDrawingBrush && canvas.freeDrawingBrush.width) || 1
-      const color = (canvas.freeDrawingBrush && canvas.freeDrawingBrush.color) || '#000000'
-      send('drawingStroke', {
-        phase,
-        x: Math.round(point.x * 100) / 100,
-        y: Math.round(point.y * 100) / 100,
-        width,
-        color
-      }, false)
-      lastSendAt = Date.now()
-      lastSentPoint = { x: point.x, y: point.y }
+    function addPoint(opt){
+      const { x, y } = canvas.getPointer(opt.e)
+      points.push([ Math.round(x * 100) / 100, Math.round(y * 100) / 100 ])
+    }
+    function sendPoints(phase, style){
+      clearTimeout(sendTimer)
+      sendTimer = null
+      send('drawingStroke', { phase, points, ...style }, false)
+      points = []
+    }
+    function endStroke(){
+      if (!drawingDown) return
+      drawingDown = false
+      sendPoints('end')
     }
 
     canvas.on('mouse:down', (opt) => {
-      const p = canvas.getPointer(opt.e)
+      const { width, color } = canvas.freeDrawingBrush
+      endStroke()
       drawingDown = true
-      sendStroke('start', p)
+      addPoint(opt)
+      sendPoints('start', { width, color })
     })
     canvas.on('mouse:move', (opt) => {
       if (!drawingDown) return
-      if (Date.now() - lastSendAt < DRAW_SEND_INTERVAL) return
-      const p = canvas.getPointer(opt.e)
-      if (lastSentPoint) {
-        const dx = p.x - lastSentPoint.x
-        const dy = p.y - lastSentPoint.y
-        if ((dx * dx + dy * dy) < (DRAW_SEND_MIN_DISTANCE * DRAW_SEND_MIN_DISTANCE)) return
-      }
-      sendStroke('move', p)
+      addPoint(opt)
+      if (!sendTimer) sendTimer = addTimeout(() => sendPoints('move'), DRAW_SEND_INTERVAL)
     })
-    canvas.on('mouse:up', (opt) => {
-      if (drawingDown) sendStroke('end', canvas.getPointer(opt.e))
-      drawingDown = false
-      lastSentPoint = null
-    })
-    $(window).off('mouseup.drawingStrokeEnd').on('mouseup.drawingStrokeEnd', () => {
-      if (!drawingDown) return
-      if (lastSentPoint) sendStroke('end', lastSentPoint)
-      drawingDown = false
-      lastSentPoint = null
-    })
+    canvas.on('mouse:up', endStroke)
+    $(window).off('mouseup.drawingStrokeEnd').on('mouseup.drawingStrokeEnd', endStroke)
     canvas.on('path:created', () => {
+      $data._fullImageString = JSON.stringify(canvas)
+    })
+  } else {
+    canvas.on('path:created', ({ path }) => {
+      path.set({ selectable: false, evented: false })
       $data._fullImageString = JSON.stringify(canvas)
     })
   }
@@ -243,42 +237,25 @@ $lib.Drawing.drawStroke = function (msg) {
     canvas.backgroundColor = '#ffffff'
     canvas.renderAll()
     $data._fullImageString = JSON.stringify(canvas)
-    $data._remoteStroke = null
     return
   }
 
-  if (!isFinite(msg.x) || !isFinite(msg.y)) return
-
-  const point = { x: Number(msg.x), y: Number(msg.y) }
-  const width = Math.max(1, Math.min(60, Number(msg.width) || 1))
-  const color = msg.color || '#000000'
+  // The painter's points go through the same brush, so both canvases get the same curves.
+  const brush = canvas.freeDrawingBrush
+  let points = msg.points.map(([ x, y ]) => ({ x, y }))
 
   if (msg.phase === 'start') {
-    $data._remoteStroke = { point, width, color }
-    return
+    brush.width = msg.width
+    brush.color = msg.color
+    brush.onMouseDown(points[0])
+    points = points.slice(1)
+    $data._remoteStroke = true
   }
-
-  if (!$data._remoteStroke) {
-    $data._remoteStroke = { point, width, color }
-    return
-  }
-
-  const prev = $data._remoteStroke.point
-  const line = new fabric.Line([ prev.x, prev.y, point.x, point.y ], {
-    stroke: color,
-    strokeWidth: width,
-    selectable: false,
-    evented: false,
-    strokeLineCap: 'round'
-  })
-
-  canvas.add(line)
-  canvas.renderAll()
-  $data._remoteStroke = { point, width, color }
-
+  if (!$data._remoteStroke) return
+  for (const point of points) brush.onMouseMove(point)
   if (msg.phase === 'end') {
-    $data._fullImageString = JSON.stringify(canvas)
-    $data._remoteStroke = null
+    brush.onMouseUp()
+    $data._remoteStroke = false
   }
 }
 $lib.Drawing.turnGoing = function () {

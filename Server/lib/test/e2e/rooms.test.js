@@ -65,9 +65,16 @@ test('drawing strokes reach the other players', async () => {
 	await Promise.all([ alice.waitFor('turnStart'), bob.waitFor('turnStart') ]);
 	const painter = first.painter == alice.id ? alice : bob;
 	const viewer = painter == alice ? bob : alice;
-	painter.room.send('drawingStroke', { phase: 'start', x: 1, y: 2, color: '#123456', width: 3 });
+	painter.room.send('drawingStroke', { phase: 'start', points: [ [ 1, 2 ] ], color: '#123456', width: 3 });
 	const stroke = await viewer.waitFor('drawStroke');
-	assert.deepEqual([ stroke.x, stroke.y, stroke.color, stroke.width ], [ 1, 2, '#123456', 3 ]);
+	assert.deepEqual([ stroke.points, stroke.color, stroke.width ], [ [ [ 1, 2 ] ], '#123456', 3 ]);
+	// A slow connection delivers messages in bursts, and every point still has to arrive.
+	const line = Array.from({ length: 300 }, (_, i) => [ i, i / 2 ]);
+	for(let i = 0; i < line.length; i += 2) painter.room.send('drawingStroke', { phase: 'move', points: line.slice(i, i + 2) });
+	painter.room.send('drawingStroke', { phase: 'end', points: [ [ 1, null ], 'x', [ 5, 6 ] ] });
+	await viewer.waitFor('drawStroke', ({ phase }) => phase == 'end');
+	const drawn = viewer.messages.filter(({ type, phase }) => type == 'drawStroke' && phase != 'start');
+	assert.deepEqual(drawn.flatMap(({ points }) => points), [ ...line, [ 5, 6 ] ]);
 	painter.room.send('drawingCanvas', { diffed: false, data: 'abc' });
 	assert.deepEqual((({ diffed, data }) => ({ diffed, data }))(await viewer.waitFor('drawCanvas')), { diffed: false, data: 'abc' });
 	painter.room.send('drawingCanvas', { diffed: true, data: 'broken' });

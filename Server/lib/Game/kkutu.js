@@ -52,6 +52,9 @@ const differ = new DiffMatchPatch();
 const GUEST_IMAGE = "/img/kkutu/guest.png";
 const MAX_OKG = 18;
 const PER_OKG = 600000;
+const STROKE_WINDOW = 10000; // ms
+const MAX_STROKES_PER_WINDOW = 1200;
+const MAX_STROKE_POINTS = 500; // per message
 
 KKuTu.init = function(_DB, _DIC, _ROOM, _GUEST_PERMISSION, _CHAN){
 	DB = _DB;
@@ -1114,23 +1117,16 @@ KKuTu.Room = function(room, channel){
 		const phase = msg.phase;
 		if([ 'start', 'move', 'end', 'clear' ].indexOf(phase) == -1) return;
 
+		// A slow connection delivers many messages at once. Dropping one of them would
+		// change the picture, so only a long flood is limited, not a short burst.
 		const sender = DIC[userid];
 		if(sender){
-			if(sender._strokeWindowAt === undefined){
-				sender._strokeWindowAt = Date.now();
-				sender._strokeWindowCount = 0;
-				sender._lastStrokeMoveAt = 0;
-			}
-			if(Date.now() - sender._strokeWindowAt >= 1000){
-				sender._strokeWindowAt = Date.now();
+			const now = Date.now();
+			if(!sender._strokeWindowAt || now - sender._strokeWindowAt >= STROKE_WINDOW){
+				sender._strokeWindowAt = now;
 				sender._strokeWindowCount = 0;
 			}
-			sender._strokeWindowCount++;
-			if(sender._strokeWindowCount > 120) return;
-			if(phase == 'move'){
-				if(Date.now() - sender._lastStrokeMoveAt < 12) return;
-				sender._lastStrokeMoveAt = Date.now();
-			}
+			if(++sender._strokeWindowCount > MAX_STROKES_PER_WINDOW) return;
 		}
 
 		if(phase == 'clear'){
@@ -1138,16 +1134,19 @@ KKuTu.Room = function(room, channel){
 			my.byMaster('drawStroke', { phase: 'clear' }, true);
 			return;
 		}
-
-		if(!isFinite(msg.x) || !isFinite(msg.y)) return;
+		if(!Array.isArray(msg.points)) return;
 
 		const payload = {
 			phase,
-			x: Number(msg.x),
-			y: Number(msg.y),
-			color: (`${msg.color || '#000000'}`).slice(0, 24),
-			width: Math.max(1, Math.min(60, Number(msg.width) || 1))
+			points: msg.points.slice(0, MAX_STROKE_POINTS)
+				.filter((point) => Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1]))
+				.map(([ x, y ]) => [ x, y ])
 		};
+		if(phase == 'start'){
+			if(!payload.points.length) return;
+			payload.color = (`${msg.color || '#000000'}`).slice(0, 24);
+			payload.width = Math.max(1, Math.min(60, Number(msg.width) || 1));
+		}
 
 		for(const i in DIC){
 			if(DIC[i].place == my.id && i != userid) DIC[i].send('drawStroke', payload);
