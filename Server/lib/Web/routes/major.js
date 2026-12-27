@@ -40,6 +40,12 @@ function obtain($user, key, value, term, addValue){
 		$user.box[key] = ($user.box[key] || 0) + value;
 	}
 }
+/** An equipped timed item stays in the box with the value 0 to remember its expiry. */
+export function hasItem($user, key){
+	const bd = $user.box[key];
+	
+	return ((bd && typeof bd == 'object') ? bd.value : bd) > 0;
+}
 function consume($user, key, value, force){
 	const bd = $user.box[key];
 	
@@ -204,12 +210,11 @@ Server.post("/profile", async (req, res) => {
 	MainDB.session.update([ '_id', req.session.id ]).set([ 'profile', req.session.profile ]).send();
 	res.send({ result: 200 });
 });
-Server.post("/buy/:id", async (req, res) => {
+Server.post("/buy/:id", UserLock.exclusive(async (req, res) => {
 	if(!req.session.profile) return res.json({ error: 423 });
 	const uid = req.session.profile.id;
 	const gid = req.params.id;
 	
-	await UserLock.acquire(uid, res);
 	const $item = await MainDB.kkutu_shop.findOne([ '_id', gid ]).run();
 	
 	if(!$item) return res.json({ error: 400 });
@@ -228,21 +233,18 @@ Server.post("/buy/:id", async (req, res) => {
 	JLog.log(`[PURCHASED] ${gid} by ${uid}`);
 	// HIT를 올리는 데에 동시성 문제가 발생한다. 조심하자.
 	MainDB.kkutu_shop.update([ '_id', gid ]).set([ 'hit', $item.hit + 1 ]).send();
-});
-Server.post("/equip/:id", async (req, res) => {
+}));
+Server.post("/equip/:id", UserLock.exclusive(async (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
 	const uid = req.session.profile.id;
 	const gid = req.params.id;
 	const isLeft = req.body.isLeft == "true";
-	const now = Date.now() * 0.001;
 	
-	await UserLock.acquire(uid, res);
 	const $user = await MainDB.users.findOne([ '_id', uid ]).limit([ 'box', true ], [ 'equip', true ]).run();
 	
 	if(!$user) return res.json({ error: 400 });
 	if(!$user.box) $user.box = {};
 	if(!$user.equip) $user.equip = {};
-	const q = $user.box[gid];
 	const $item = await MainDB.kkutu_shop.findOne([ '_id', gid ]).limit([ 'group', true ]).run();
 	
 	if(!$item) return res.json({ error: 430 });
@@ -259,26 +261,27 @@ Server.post("/equip/:id", async (req, res) => {
 		if(r && r.expire){
 			obtain($user, qid, 1, r.expire, true);
 		}else{
-			obtain($user, qid, 1, now + $item.term, true);
+			const $worn = r ? null : await MainDB.kkutu_shop.findOne([ '_id', qid ]).limit([ 'term', true ]).run();
+			
+			obtain($user, qid, 1, $worn?.term);
 		}
 	}
 	if(qid == $item._id){
 		delete $user.equip[part];
 	}else{
-		if(!q) return res.json({ error: 430 });
+		if(!hasItem($user, gid)) return res.json({ error: 430 });
 		consume($user, gid, 1);
 		$user.equip[part] = $item._id;
 	}
 	await MainDB.users.update([ '_id', uid ]).set([ 'box', $user.box ], [ 'equip', $user.equip ]).run();
 	res.send({ result: 200, box: $user.box, equip: $user.equip });
-});
-Server.post("/payback/:id", async (req, res) => {
+}));
+Server.post("/payback/:id", UserLock.exclusive(async (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
 	const uid = req.session.profile.id;
 	const gid = req.params.id;
 	const isDyn = gid.charAt() == '$';
 	
-	await UserLock.acquire(uid, res);
 	const $user = await MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ]).run();
 	
 	if(!$user) return res.json({ error: 400 });
@@ -286,6 +289,7 @@ Server.post("/payback/:id", async (req, res) => {
 	const prevMoney = $user.money;
 	
 	if(!$user.box[gid]) return res.json({ error: 430 });
+	if(!hasItem($user, gid)) return res.json({ error: 426 });
 	const $item = await MainDB.kkutu_shop.findOne([ '_id', isDyn ? gid.slice(0, 4) : gid ]).limit([ 'cost', true ]).run();
 	
 	if(!$item) return res.json({ error: 430 });
@@ -293,14 +297,13 @@ Server.post("/payback/:id", async (req, res) => {
 	$user.money = Number($user.money) + Math.round(0.2 * Number($item.cost));
 	if(!(await updateUserMoney(uid, prevMoney, [ [ 'money', $user.money ], [ 'box', $user.box ] ]))) return res.json({ error: 400 });
 	res.send({ result: 200, box: $user.box, money: $user.money });
-});
-Server.post("/enhance/:id", async (req, res) => {
+}));
+Server.post("/enhance/:id", UserLock.exclusive(async (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
 	const uid = req.session.profile.id;
 	const gid = req.params.id;
 	const isDyn = gid.charAt() == '$';
 	
-	await UserLock.acquire(uid, res);
 	const $user = await MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ], [ 'equip', true ], [ 'kkutu', true ]).run();
 	
 	if(!$user) return res.json({ error: 400 });
@@ -346,7 +349,7 @@ Server.post("/enhance/:id", async (req, res) => {
 		money: $user.money,
 		enhance
 	});
-});
+}));
 function blendWord(word){
 	const lang = parseLanguage(word);
 	const kl = [];
@@ -368,7 +371,7 @@ function blendWord(word){
 function parseLanguage(word){
 	return word.match(/[a-zA-Z]/) ? "en" : "ko";
 }
-Server.post("/cf", async (req, res) => {
+Server.post("/cf", UserLock.exclusive(async (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
 	const uid = req.session.profile.id;
 	const tray = String(req.body.tray || "").split('|');
@@ -377,7 +380,6 @@ Server.post("/cf", async (req, res) => {
 	// 글자 조각($WPA/B/C + 글자 한 개)만 재료로 쓸 수 있다.
 	// (다른 아이템 키를 넣으면 level이 음수가 되어 비용이 음수 = 돈이 늘어나는 문제가 있었다)
 	if(!tray.every((item) => /^\$WP[ABC][a-z가-힣]$/.test(item))) return res.json({ error: 400 });
-	await UserLock.acquire(uid, res);
 	const $user = await MainDB.users.findOne([ '_id', uid ]).limit([ 'money', true ], [ 'box', true ]).run();
 	
 	if(!$user) return res.json({ error: 400 });
@@ -412,7 +414,7 @@ Server.post("/cf", async (req, res) => {
 	$user.money -= cfr.cost;
 	if(!(await updateUserMoney(uid, prevMoney, [ [ 'money', $user.money ], [ 'box', $user.box ] ]))) return res.json({ error: 400 });
 	res.send({ result: 200, box: $user.box, money: $user.money, gain });
-});
+}));
 Server.get("/dict/:word", async (req, res) => {
 	const DB = MainDB.kkutu[req.query.lang];
 	

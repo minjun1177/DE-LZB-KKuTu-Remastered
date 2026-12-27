@@ -83,8 +83,9 @@ FAKE_PROVIDER.cjs = `${FAKE_PROVIDER.esm
  * @param {string} [options.libDir] tree under test
  * @param {boolean} [options.isPublic] create `pub.txt`
  * @param {object} [options.config] overrides for `global.json`
+ * @param {Record<string, string>} [options.files] files to replace, by path under `Server/lib`
  */
-export async function startStack({ libDir = process.env.KKUTU_LIB_DIR || DEFAULT_LIB_DIR, isPublic = false, config = {} } = {}){
+export async function startStack({ libDir = process.env.KKUTU_LIB_DIR || DEFAULT_LIB_DIR, isPublic = false, config = {}, files = {} } = {}){
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kkutu-e2e-'));
 	const lib = path.join(root, 'Server/lib');
 	const pgBin = findPostgresBin();
@@ -136,7 +137,7 @@ export async function startStack({ libDir = process.env.KKUTU_LIB_DIR || DEFAULT
 	const stack = {
 		webUrl: `http://127.0.0.1:${webPort}`,
 		redisUrl: `redis://127.0.0.1:${redisPort}`,
-		lobbyPort, roomPort, webPort, root, lib, sql, output, stop,
+		lobbyPort, roomPort, webPort, pgPort, root, lib, sql, output, stop,
 		errorLog: () => { try{ return fs.readFileSync(path.join(root, 'KKUTU_ERROR.log'), 'utf8'); }catch{ return ''; } },
 		async restartRedis(){
 			await kill(redis);
@@ -160,6 +161,7 @@ export async function startStack({ libDir = process.env.KKUTU_LIB_DIR || DEFAULT
 		const isModule = JSON.parse(fs.readFileSync(path.join(lib, 'package.json'), 'utf8')).type == 'module';
 		fs.writeFileSync(path.join(lib, 'Web/auth/auth_fake.js'), isModule ? FAKE_PROVIDER.esm : FAKE_PROVIDER.cjs);
 		fs.writeFileSync(path.join(lib, 'sub/auth.json'), JSON.stringify({ fake: { clientID: 'fake' }, google: { clientID: 'g', clientSecret: 's', callbackURL: 'http://localhost/login/google/callback' } }));
+		for(const [ name, text ] of Object.entries(files)) fs.writeFileSync(path.join(lib, name), text);
 		if(isPublic) fs.writeFileSync(path.join(lib, 'sub/pub.txt'), '1');
 		fs.writeFileSync(path.join(lib, 'sub/global.json'), JSON.stringify({
 			...JSON.parse(fs.readFileSync(path.join(lib, 'sub/global.inc.json'), 'utf8')),

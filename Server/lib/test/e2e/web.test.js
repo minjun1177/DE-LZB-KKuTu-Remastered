@@ -1,7 +1,8 @@
 // The web server end to end. Run: npm run test:e2e
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { ADMIN_PASSWORD, Browser, connect, startStack, until } from './harness.js';
+import pg from 'pg';
+import { ADMIN_PASSWORD, Browser, connect, sleep, startStack, until } from './harness.js';
 
 describe('public mode', () => {
 	let stack;
@@ -138,6 +139,44 @@ describe('private mode', () => {
 		const results = await Promise.all([ browser.post('/buy/test_hat'), browser.post('/buy/test_hat') ]);
 		assert.deepEqual(results.map((res) => res.json().result), [ 200, 200 ]);
 		assert.equal(Number(stack.sql(`SELECT money FROM users WHERE _id = 'admin'`)), before - 200);
+	});
+	test('an equipped timed item cannot be refunded and keeps its expiry', async () => {
+		stack.sql(`INSERT INTO kkutu_shop (_id, cost, hit, term, "group", "updatedAt", options) VALUES ('timed_hat', 100, 0, 1000, 'Mhead', 0, '{}')`);
+		const { box: { timed_hat: bought } } = (await browser.post('/buy/timed_hat')).json();
+		assert.equal((await browser.post('/equip/timed_hat')).json().equip.Mhead, 'timed_hat');
+		assert.deepEqual((await browser.post('/payback/timed_hat')).json(), { error: 426 });
+		const removed = (await browser.post('/equip/timed_hat')).json();
+		assert.deepEqual([ removed.equip, removed.box.timed_hat ], [ {}, bought ]);
+		assert.equal((await browser.post('/payback/timed_hat')).json().box.timed_hat, undefined);
+		// Rows left by the old bug: the item is equipped but its expiry is gone.
+		stack.sql(`UPDATE users SET equip = '{"Mhead": "timed_hat"}' WHERE _id = 'admin'`);
+		const { timed_hat: restored } = (await browser.post('/equip/timed_hat')).json().box;
+		assert.equal(restored.value, 1);
+		assert.ok(Math.abs(restored.expire - (Date.now() / 1000 + 1000)) < 60);
+		await browser.post('/payback/timed_hat');
+		stack.sql(`DELETE FROM kkutu_shop WHERE _id = 'timed_hat'`);
+	});
+	test('an aborted request keeps its turn until it is done', async () => {
+		stack.sql(`UPDATE users SET box = '{"dictPage": 2, "$WPCa": 1, "$WPCn": 1, "$WPCt": 1, "boxB3": 1, "test_hat": 1}', equip = '{}' WHERE _id = 'admin'`);
+		const db = new pg.Client({ host: '127.0.0.1', port: stack.pgPort, user: 'postgres', database: 'postgres' });
+		await db.connect();
+		try{
+			await db.query('BEGIN; LOCK TABLE users');
+			const abort = new AbortController();
+			const equip = fetch(`${stack.webUrl}/equip/test_hat`, { method: 'POST', signal: abort.signal, headers: { cookie: [ ...browser.cookies ].map((pair) => pair.join('=')).join('; ') } }).catch(() => null);
+			await sleep(200);
+			abort.abort();
+			await equip;
+			await sleep(100);
+			const refund = browser.post('/payback/test_hat');
+			await sleep(200);
+			await db.query('COMMIT');
+			assert.deepEqual((await refund).json(), { error: 430 });
+		}finally{
+			await db.end();
+		}
+		assert.equal(stack.sql(`SELECT equip->>'Mhead' FROM users WHERE _id = 'admin'`), 'test_hat');
+		assert.equal((await browser.post('/equip/test_hat')).json().box.test_hat, 1);
 	});
 	test('consuming items and crafting words', async () => {
 		const page = (await browser.post('/consume/dictPage')).json();

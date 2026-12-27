@@ -8,36 +8,25 @@
  *
  * 상점(구매/환불/장착/강화/조합/사용) 요청은 "DB에서 읽기 → 계산 → 덮어쓰기" 순서로 동작한다.
  * 같은 사용자가 요청을 동시에 여러 번 보내면 모두 같은 옛 값을 읽어 아이템이나 돈이 복사될 수 있으므로,
- * 한 사용자의 요청은 이전 요청의 응답이 끝난 뒤에 처리한다.
+ * 한 사용자의 요청은 이전 요청의 처리가 끝난 뒤에 처리한다. (응답이 아니라 처리가 기준이다. 클라이언트가 연결을 끊어도 처리는 계속된다.)
  * (웹 서버 워커가 여러 개인 경우를 위해 돈이 바뀌는 요청은 DB 조건부 갱신도 함께 사용한다.)
  */
-const LOCKS = {};
-const LOCK_TIMEOUT = 10000;
+const LAST = new Map(); // user id -> the end of the last request
 
-/** Resolves when it is this request's turn. The lock is released once the response has ended. */
-export function acquire(uid, res){
-	return new Promise((resolve) => {
-		const start = () => {
-			let released = false;
-			// 응답이 끝나지 않는 경우(DB 오류 등)에도 영원히 잠기지 않도록 한다.
-			const timer = setTimeout(release, LOCK_TIMEOUT);
-			
-			res.once('finish', release);
-			res.once('close', release);
-			resolve();
-			function release(){
-				if(released) return;
-				released = true;
-				clearTimeout(timer);
-				if(LOCKS[uid].length) LOCKS[uid].shift()();
-				else delete LOCKS[uid];
-			}
-		};
+/** Wraps a route so that the requests of one member are handled one after another. */
+export function exclusive(handler){
+	return async (req, res) => {
+		const uid = req.session.profile?.id;
 		
-		if(LOCKS[uid]) LOCKS[uid].push(start);
-		else{
-			LOCKS[uid] = [];
-			start();
+		if(!uid) return handler(req, res);
+		const turn = (LAST.get(uid) ?? Promise.resolve()).then(() => handler(req, res));
+		const end = turn.catch(() => { /* reported to the request that failed */ });
+		
+		LAST.set(uid, end);
+		try{
+			await turn;
+		}finally{
+			if(LAST.get(uid) === end) LAST.delete(uid);
 		}
-	});
+	};
 }

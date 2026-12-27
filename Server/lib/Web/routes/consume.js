@@ -19,23 +19,23 @@
 import MainDB from '../db.js';
 import * as JLog from '../../sub/jjlog.js';
 import * as UserLock from '../../sub/userlock.js';
+import { hasItem } from './major.js';
 
 export function run(Server, page){
 
-Server.post("/consume/:id", async (req, res) => {
+Server.post("/consume/:id", UserLock.exclusive(async (req, res) => {
 	if(!req.session.profile) return res.json({ error: 400 });
 	const uid = req.session.profile.id;
 	const gid = req.params.id;
 	const isDyn = gid.charAt() == '$';
 	
 	// 같은 아이템을 동시에 여러 번 사용해 보상을 여러 번 받는 것을 막기 위해 사용자별로 순서대로 처리한다.
-	await UserLock.acquire(uid, res);
 	const $user = await MainDB.users.findOne([ '_id', uid ]).limit([ 'box', true ], [ 'kkutu', true ]).run();
 	
 	if(!$user) return res.json({ error: 400 });
 	if(!$user.box) return res.json({ error: 400 });
 	if(!$user.kkutu) $user.kkutu = {};
-	if(!$user.box[gid]) return res.json({ error: 430 });
+	if(!hasItem($user, gid)) return res.json({ error: 430 });
 	const $item = await MainDB.kkutu_shop.findOne([ '_id', isDyn ? gid.slice(0, 4) : gid ]).limit([ 'cost', true ]).run();
 	
 	if(!$item) return res.json({ error: 430 });
@@ -47,7 +47,7 @@ Server.post("/consume/:id", async (req, res) => {
 	output.box = $user.box;
 	output.data = $user.kkutu;
 	res.send(output);
-});
+}));
 
 }
 function useItem($user, $item, gid){
