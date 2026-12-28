@@ -371,7 +371,7 @@ $(document).ready(() => {
 	});
 	function startDrag($diag, sx, sy){
 		const pos = $diag.position();
-		$(window).on('mousemove', (e) => {
+		$(window).on('mousemove.dialogDrag', (e) => {
 			const dx = e.pageX - sx, dy = e.pageY - sy;
 			
 			$diag.css('left', pos.left + dx);
@@ -379,7 +379,8 @@ $(document).ready(() => {
 		});
 	}
 	function stopDrag($diag){
-		$(window).off('mousemove');
+		// Only the drag handler: global.js moves the tooltips on the same event.
+		$(window).off('mousemove.dialogDrag');
 	}
 	$(".result-me-gauge .graph-bar").addClass("result-me-before-bar");
 	$(".result-me-gauge")
