@@ -230,6 +230,7 @@ export async function submit(client, text){
 	if(!isChainable(text, my.mode, my.game.char, my.game.subChar)) return client.chat(escapeHTML(originalText));
 	if(my.game.chain.indexOf(text) != -1) return client.publish('turnError', { code: 409, value: escapeHTML(text) }, true);
 	
+	if(my.game.late) return; // a robot's word can arrive after its turn is over
 	const l = my.rule.lang;
 	my.game.loading = true;
 	let $doc = await DB.kkutu[l].findOne([ '_id', text ],

@@ -170,3 +170,14 @@ test('classic: strict non-dictionary only accepts complete syllables', async () 
 	assert.ok((await ksh('가ㅏㅏㅋ', { unknown: true })).ok);
 	assert.strictEqual((await ksh('가뷁뷁', { ggangganunknown: true, nonoinjeong: true })).error, 412);
 });
+
+test('a robot word that comes after the turn is ignored', async () => {
+	const words = { '가나': { theme: '30' } };
+	const games = { KSH: { char: '가', chain: [ '아가' ], dic: {} }, HUN: hun(), KDA: { theme: '30' } };
+	for(const [ mode, game ] of Object.entries(games)){
+		const late = await play(mode, '가나', { game: { ...game, late: true }, words, robot: true });
+		assert.ok(!late.room.game.loading, mode);
+		assert.deepStrictEqual(late.sent, [], mode);
+		assert.ok((await play(mode, '가나', { game: { ...game, late: false }, words, robot: true })).ok, mode);
+	}
+});

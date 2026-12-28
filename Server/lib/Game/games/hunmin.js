@@ -163,6 +163,7 @@ export async function submit(client, text, data){
 
 	if(!isChainable(text, my.game.theme)) return client.chat(chatText);
 	if(my.game.chain.indexOf(text) != -1) return client.publish('turnError', { code: 409, value: text }, true);
+	if(my.game.late) return; // a robot's word can arrive after its turn is over
 	my.game.loading = true;
 	
 	const $doc = await DB.kkutu[l].findOne([ '_id', text ], [ 'type', Const.KOR_GROUP ]).run();

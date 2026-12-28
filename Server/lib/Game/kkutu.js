@@ -1237,6 +1237,7 @@ KKuTu.Room = function(room, channel){
 		
 		my.gaming = true;
 		my.game.late = true;
+		my.game.loading = false;
 		my.game.round = 0;
 		my.game.turn = 0;
 		my.game.seq = [];

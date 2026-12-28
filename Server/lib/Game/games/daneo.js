@@ -165,6 +165,7 @@ export async function submit(client, text, data){
 	if(my.opts.onlyshort && !my.opts.onlylong) if(textlength > ONLYSHORT_MAX && !client.robot) return client.publish('turnError', { code: 411, value: escapeHTML(originalText) }, true); // onlyshort
 
 	if(my.game.chain.indexOf(text) != -1) return client.publish('turnError', { code: 409, value: text }, true); // 사용된 단어?
+	if(my.game.late) return; // a robot's word can arrive after its turn is over
 	my.game.loading = true;
 	
 	const l = my.rule.lang;

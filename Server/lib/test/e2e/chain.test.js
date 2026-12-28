@@ -80,3 +80,34 @@ test('losing the database during a game is logged and the room survives', async 
 	assert.equal(host.room.closed, false);
 	await host.close();
 });
+test('a word whose lookup failed does not block the next game', async () => {
+	const host = await connect(stack);
+	const start = async () => {
+		const guest = await connect(stack);
+		await guest.joinRoom(host.roomId);
+		guest.room.send('ready');
+		await host.waitFor('user', ({ id, game }) => id == guest.id && game.ready);
+		host.room.send('start');
+		const { room } = await host.waitFor('room', ({ room }) => room.gaming && room.game.title, 20000);
+		const { turn, char } = await host.waitFor('turnStart');
+		const current = room.game.seq[turn] == host.id ? host : guest;
+		return { guest, answer: () => current.room.send('talk', { relay: true, value: `${char}힣힣` }) };
+	};
+	await host.createRoom({ mode: mode('KSH'), time: 60 });
+	const first = await start();
+	stack.sql('ALTER TABLE kkutu_ko RENAME TO kkutu_ko_away');
+	try{
+		const logged = stack.output.game.length;
+		first.answer();
+		await until(() => stack.output.game.slice(logged).includes('kkutu_ko'), 'the failed lookup');
+	}finally{
+		stack.sql('ALTER TABLE kkutu_ko_away RENAME TO kkutu_ko');
+	}
+	await first.guest.close();
+	await host.waitFor('roundEnd');
+	const second = await start();
+	second.answer();
+	assert.equal((await host.waitFor('turnError')).code, 404);
+	await second.guest.close();
+	await host.close();
+});
