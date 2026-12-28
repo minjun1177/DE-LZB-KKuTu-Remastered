@@ -579,6 +579,8 @@ async function getAuto(char, subc, type){
 	const key = `${gameType}_${keyByOptions(my.opts)}`;
 	const MAN = DB.kkutu_manner[my.rule.lang];
 	const bool = type == 1;
+	// The cached answers count ordinary words too, so games with only injeong words do not share them.
+	const cached = !my.opts.nonoinjeong;
 	
 	const adc = escapeRegExp(char) + (subc ? (`|${escapeRegExp(subc)}`) : "");
 	switch(gameType){
@@ -605,7 +607,7 @@ async function getAuto(char, subc, type){
 	
 	if($mn && bool){
 		if(my.opts.unknown) return true;
-		if($mn[key] !== null) return $mn[key];
+		if(cached && $mn[key] !== null) return $mn[key];
 	}
 	const aqs = [[ '_id', new RegExp(adv) ]];
 	
@@ -626,7 +628,7 @@ async function getAuto(char, subc, type){
 	}
 	const $md = await DB.kkutu[my.rule.lang].find(...aqs).limit(bool ? 1 : 123).run();
 	
-	background(saveManner(MAN, char, key, $md.length > 0));
+	if(cached) background(saveManner(MAN, char, key, $md.length > 0));
 	// 존재 여부(type 1)는 limit 1로 조회하므로 걸러내지 않는다. 힌트/로봇 목록에서는 이미 쓴 단어를 제외한다.
 	if(bool) return $md.length > 0;
 	const list = my.game.chain ? $md.filter((item) => !my.game.chain.includes(item._id)) : $md;
