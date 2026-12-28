@@ -9,6 +9,7 @@ WEB=(kkutu-web.service)
 TUNNEL=()
 # tunnel.sh holds a secret, so it is not in the repository and may be missing.
 [ ! -x "${SERVER_DIR}/tunnel.sh" ] || TUNNEL=(kkutu-tunnel.service)
+JOURNAL_CONF=/etc/systemd/journald.conf.d/kkutu.conf
 ALL=("${GAME[@]}" "${WEB[@]}" "${TUNNEL[@]}")
 
 find_node() {

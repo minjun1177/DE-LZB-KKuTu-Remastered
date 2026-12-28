@@ -88,6 +88,8 @@ cd ..
 
 `start.sh`, `stop.sh`, `restart.sh` and `logs.sh` also take `game`, `web`, `tunnel` or `all`, such as `deploy/restart.sh web` after editing `auth.json`.
 
+**Logs:** The services log to the systemd journal, not to `Server/*.log`, and keep the logs across restarts. `logs.sh` starts with the last 100 lines; `deploy/logs.sh --all game > game.log` exports everything. `install.sh` lets the journal of the whole machine use up to 2 GB while 1 GB of the disk stays free (`/etc/systemd/journald.conf.d/kkutu.conf`).
+
 **Manual run:** From `Server/`, run `node lib/Game/cluster.js <server number> <worker count>`, `node lib/Web/cluster.js <worker count>`.
 
 **Development:** From `Server/lib`, after `npm ci`:

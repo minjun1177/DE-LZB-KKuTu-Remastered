@@ -1,4 +1,4 @@
-// Runs deploy/update.sh in a temporary repository with a fake npm. Run: npm test
+// Runs the deploy scripts in temporary directories with fake commands. Run: npm test
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-const UPDATE = path.resolve(import.meta.dirname, '../../../deploy/update.sh');
+const DEPLOY = path.resolve(import.meta.dirname, '../../../deploy');
+const UPDATE = path.join(DEPLOY, 'update.sh');
 const COMMON = `set -euo pipefail
 DEPLOY_DIR=$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)
 SERVER_DIR="$DEPLOY_DIR/../Server"
@@ -57,4 +58,25 @@ test('update.sh installs the packages again after a failed attempt', { skip: pro
 	assert.deepEqual(update({ FAIL: '1' }), [ 1, 'npm ci' ], 'a failed install');
 	assert.deepEqual(update(), complete, 'the next attempt');
 	assert.deepEqual(update(), [ 0, 'npm run build', 'restart' ], 'nothing new again');
+});
+
+test('logs.sh follows the last lines, or shows everything with --all', { skip: process.platform == 'win32' }, (t) => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kkutu-logs-'));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	for (const dir of [ 'bin', 'deploy', 'Server' ]) fs.mkdirSync(path.join(root, dir));
+	fs.writeFileSync(path.join(root, 'bin/journalctl'), '#!/usr/bin/env bash\necho "$*"\n', { mode: 0o755 });
+	// The real target selection, without the need for installed services and root.
+	fs.writeFileSync(path.join(root, 'deploy/common.sh'), `${fs.readFileSync(path.join(DEPLOY, 'common.sh'), 'utf8')}
+need_installed() { :; }
+need_root() { echo "root:$*"; }
+`);
+	fs.copyFileSync(path.join(DEPLOY, 'logs.sh'), path.join(root, 'deploy/logs.sh'));
+	const logs = (...args) => execFileSync('bash', [ path.join(root, 'deploy/logs.sh'), ...args ], { env: { ...process.env, PATH: `${root}/bin:${process.env.PATH}` }, encoding: 'utf8' }).trim().split('\n');
+	const game = '--unit=kkutu-game@0.service --unit=kkutu-game@1.service';
+	const web = '--unit=kkutu-web.service';
+
+	assert.deepEqual(logs(), [ 'root:', `--lines=100 --follow ${game} ${web}` ]);
+	assert.deepEqual(logs('web'), [ 'root:web', `--lines=100 --follow ${web}` ]);
+	assert.deepEqual(logs('--all'), [ 'root:--all', `${game} ${web}` ]);
+	assert.deepEqual(logs('--all', 'game'), [ 'root:--all game', game ]);
 });
