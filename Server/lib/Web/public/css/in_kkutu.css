@@ -83,6 +83,8 @@ iframe{
 	text-shadow: 0px 1px 1px #141414;
 	pointer-events: none;
 	background-color: rgba(0, 0, 0, 0.7);
+	/* A long text covers the screen; without a layer of its own it is drawn again on every frame of the fade. */
+	will-change: opacity;
 }
 #ReadyBtn{
 	animation: ReadyBlink 1s linear infinite;
