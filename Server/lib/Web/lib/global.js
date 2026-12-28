@@ -111,15 +111,33 @@ var L;
 		function placeExpl(x, y){
 			
 			if(!$expl) return;
-			// Near the right edge the box is squeezed, so measure it from the left edge.
-			$expl.css('left', 0);
+			// Moved with a transform only: changing left or top would lay the page out again on every
+			// mouse move, which is slow when a list holds thousands of items.
 			const w = $expl.outerWidth();
 			const h = $expl.outerHeight();
 			let l = x + 5;
 			if(l + w > size[0] - 5) l = x - w - 5;
 			let t = y + 23;
 			if(t + h > size[1] - 5) t = y - h - 5;
-			$expl.css({ 'left': Math.max(0, l), 'top': Math.max(0, t) });
+			$expl.css('transform', `translate(${Math.max(0, l)}px, ${Math.max(0, t)}px)`);
+		}
+		
+		// A popover is laid out apart from the list it belongs to, so showing it does not lay out the
+		// whole list again. Browsers without popovers show the tooltip in place, which is only slower.
+		function showExpl($e){
+			const e = $e.get(0);
+			
+			hideExpl($(".expl-active"));
+			$expl = $e.addClass("expl-active");
+			if(!e?.showPopover) return;
+			e.popover = "manual";
+			e.showPopover();
+		}
+		function hideExpl($e){
+			$e.removeClass("expl-active").each((i, e) => {
+				if(e.popover) e.hidePopover();
+			});
+			$expl = null;
 		}
 		
 		$("#quick-search-btn").on('click', (e) => {
@@ -157,16 +175,12 @@ var L;
 			
 			// 같은 요소에 여러 번 호출돼도 핸들러가 겹치지 않도록 이전 것을 지우고 건다.
 			$q.parent().addClass("expl-mother").off('.expl').on('mouseenter.expl', (e) => {
-				const $e = $(e.currentTarget).children(".expl");
-				
-				$(".expl-active").removeClass("expl-active");
-				$expl = $e.addClass("expl-active");
+				showExpl($(e.currentTarget).children(".expl"));
 				// 보이게 한 뒤에 크기를 재고 바로 자리를 잡는다. 숨긴 채로 재면 크기가 틀리고,
 				// 다음 mousemove 전까지 이전 위치나 원래 문서 위치에 떠 있게 된다.
 				placeExpl(e.clientX, e.clientY);
 			}).on('mouseleave.expl', (e) => {
-				$(e.currentTarget).children(".expl").removeClass("expl-active");
-				$expl = null;
+				hideExpl($(e.currentTarget).children(".expl"));
 			});
 		})();
 	});
