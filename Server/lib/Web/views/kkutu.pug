@@ -211,6 +211,10 @@ block Middle
 			h4= L('roomTitle')
 			input#room-title(placeholder=(nick || L('guest'))+L('roomDefault'), maxlength=20)
 		div.dialog-bar
+			h4= L('roomCode')
+				+Expl(L('explRoomCode'))
+			input#room-code(autocomplete='off', autocapitalize='off', spellcheck='false')
+		div.dialog-bar
 			h4= L('password')
 			input#room-pw(type='password', placeholder=L('password'), maxlength=20)
 		div.dialog-bar

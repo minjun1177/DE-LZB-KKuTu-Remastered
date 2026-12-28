@@ -276,6 +276,8 @@
 		"guest": "Guest",
 		"roomTitle": "Room Title",
 		"roomDefault": "'s Room",
+		"roomCode": "Settings Code",
+		"explRoomCode": "This code describes the current room settings. Copy it to share them, or paste one to load its settings. The room title and password are not included.",
 		"password": "Password",
 		"userLimit": "Max Players",
 		"gameMode": "Game Mode",

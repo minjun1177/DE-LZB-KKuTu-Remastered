@@ -270,6 +270,8 @@
 		"guest": "회원",
 		"roomTitle": "방 제목",
 		"roomDefault": "님의 방",
+		"roomCode": "설정 코드",
+		"explRoomCode": "현재 방 설정을 나타내는 코드입니다. 복사해서 공유하거나, 받은 코드를 붙여넣어 설정을 불러올 수 있습니다. 방 제목과 비밀번호는 포함되지 않습니다.",
 		"password": "비밀번호",
 		"userLimit": "플레이어 수",
 		"gameMode": "게임 유형",

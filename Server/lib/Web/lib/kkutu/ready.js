@@ -420,6 +420,7 @@ $(document).ready(() => {
 		$data.typeRoom = 'enter';
 		showDialog($d = $stage.dialog.room);
 		$d.find(".dialog-title").html(L['newRoom']);
+		showRoomCode();
 	});
 	$stage.menu.setRoom.on('click', (e) => {
 		let $d;
@@ -433,11 +434,52 @@ $(document).ready(() => {
 		$("#room-time").val($data.room.time / rule.time);
 		for(const i in OPTIONS){
 			const k = OPTIONS[i].name.toLowerCase();
-			$(`#room-${k}`).attr('checked', $data.room.opts[k]);
+			$(`#room-${k}`).prop('checked', !!$data.room.opts[k]);
 		}
 		$data._injpick = $data.room.opts.injpick;
 		showDialog($d = $stage.dialog.room);
 		$d.find(".dialog-title").html(L['setRoom']);
+		showRoomCode();
+	});
+	let isRoomCodeWrong = false;
+	function showRoomCode(){
+		isRoomCodeWrong = false;
+		$("#room-code").css('color', "").val(encodeRoomCode({
+			limit: $("#room-limit").val(),
+			mode: $("#room-mode").val(),
+			round: $("#room-round").val(),
+			time: $("#room-time").val(),
+			opts: getGameOptions('room'),
+			injpick: $data._injpick
+		}));
+	}
+	function readRoomCode(){
+		const getThemes = (lang) => $(`#${lang}-pick-list input`).get().map(({ id }) => id.slice(8));
+		
+		return decodeRoomCode($("#room-code").val(), { ko: getThemes('ko'), en: getThemes('en') });
+	}
+	$("#room-code").on('focus', (e) => {
+		e.currentTarget.select();
+	}).on('input', (e) => {
+		const settings = readRoomCode();
+		
+		isRoomCodeWrong = !settings;
+		$(e.currentTarget).css('color', settings ? "" : "#FF4444");
+		if(!settings) return;
+		// triggerHandler does not bubble, so the code is not rewritten while it is typed.
+		$("#room-mode").val(settings.mode).triggerHandler('change');
+		$("#room-limit").val(settings.limit).triggerHandler('change');
+		$("#room-round").val(settings.round).triggerHandler('change');
+		$("#room-time").val(settings.time);
+		for(const i in OPTIONS){
+			const k = OPTIONS[i].name.toLowerCase();
+			$(`#room-${k}`).prop('checked', !!settings.opts[k]);
+		}
+		$data._injpick = settings.injpick;
+	});
+	$stage.dialog.room.on('change', (e) => {
+		// A wrong code stays visible until it is corrected, cleared, or a setting is changed.
+		if(e.target.id != "room-code" || !e.target.value.trim()) showRoomCode();
 	});
 	function updateGameOptions(opts, prefix){
 		for(const i in OPTIONS){
@@ -672,6 +714,7 @@ $(document).ready(() => {
 		}
 	});
 	$stage.dialog.roomOK.on('click', (e) => {
+		if(isRoomCodeWrong) return fail(431);
 		const opts = {
 			injpick: $data._injpick
 		};
@@ -945,6 +988,7 @@ $(document).ready(() => {
 			if($o.is(':checked')) list.push(id);
 		});
 		$data._injpick = list;
+		showRoomCode();
 		$stage.dialog.injPick.hide();
 	});
 	$stage.dialog.kickVoteY.on('click', (e) => {

@@ -26,7 +26,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 const PAGES = [ 'global', 'in_login', 'in_game_kkutu_help', 'in_admin', 'in_portal', 'in_loginfail' ];
 /** The game client. These files share one scope, so their order matters. */
 export const GAME_FILES = [
-	'head', 'ready',
+	'head', 'room_code', 'ready',
 	'rule_classic', 'rule_jaqwi', 'rule_crossword', 'rule_typing', 'rule_hunmin', 'rule_daneo', 'rule_drawing', 'rule_sock',
 	'body', 'tail'
 ].map((name) => path.join(SOURCE_DIR, 'kkutu', `${name}.js`));
