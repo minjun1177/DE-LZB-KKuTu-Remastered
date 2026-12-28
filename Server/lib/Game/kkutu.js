@@ -92,6 +92,22 @@ KKuTu.getRoomList = function(){
 	
 	return res;
 };
+/** Counts for the portal. `players` are the people playing, without robots and spectators. */
+KKuTu.getRoomStats = function(){
+	const stats = { waiting: 0, gaming: 0, players: 0 };
+	
+	for(const i in ROOM){
+		const { gaming, game, players } = ROOM[i];
+		
+		if(!gaming){
+			stats.waiting++;
+			continue;
+		}
+		stats.gaming++;
+		stats.players += (game.seq || []).filter((id) => typeof id == 'string' && players.includes(id)).length;
+	}
+	return stats;
+};
 KKuTu.narrate = function(list, type, data){
 	list.forEach((v) => {
 		if(DIC[v]) DIC[v].send(type, data);
@@ -191,7 +207,7 @@ KKuTu.WebServer = function(socket){
 		
 		switch(msg.type){
 			case 'seek':
-				my.send('seek', { value: Object.keys(DIC).length });
+				my.send('seek', { value: Object.keys(DIC).length, rooms: KKuTu.getRoomStats() });
 				break;
 			case 'narrate-friend':
 				KKuTu.narrate(msg.list, 'friend', { id: msg.id, s: msg.s, stat: msg.stat });

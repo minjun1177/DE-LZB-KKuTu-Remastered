@@ -150,6 +150,7 @@
 		"serverList": "Server List",
 		"serverRefresh": "Refreshing server list.",
 		"serverWait": "Please wait.",
+		"serverStats": "Online: {online}<br>Waiting rooms: {waiting}<br>Rooms in game: {gaming} ({players} playing)",
 		"server_0": "Apple",
 		"server_1": "Banana",
 		"server_2": "Cherry",

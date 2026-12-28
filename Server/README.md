@@ -466,7 +466,7 @@ psql -U postgres kkutu < backup_users.sql
 | 경로              | 메소드 |      옵션       | 예시                                                                                                                                                              |   비고   |
 |-----------------|:---:|:-------------:|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|:------:|
 | /shop           | get |       -       | GET /shop -> {"goods":[{"cost":"-1","term":0,"group":"PIX","options":{},"updatedAt:null,"_id":"$WPA"} . . .]}                                                   |   -    |
-| /servers        | get |       -       | GET /servers -> {"list":[1],"max":400}                                                                                                                          |   -    |
+| /servers        | get |       -       | GET /servers -> {"list":[1],"rooms":[{"waiting":1,"gaming":0,"players":0}],"max":400}                                                                                                                          |   -    |
 | /box            | get |       -       | GET /box -> {"bokjori":1,"boxB2":4}                                                                                                                             | 로그인 필요 |
 | /dict/"단어"      | get | lang - ko, en | GET /dict/사과?lang=ko -> {"word":"사과","mean":" (중략) INJEONG,INJEONG"}                                                                                            |   -    |
 | /injeong/"단어"   | get | theme - 단어 주제 | GET /injeong/놈놈놈?theme=MAN -> {message: "OK"}                                                                                                                   | 로그인 필요 |
@@ -955,7 +955,7 @@ psql -U postgres kkutu < backup_users.sql
 | Path | Method | Option | Example | Notes |
 |-----------------|:---:|:-------------:|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|:------:|
 | /shop | get | - | GET /shop -> {"goods":[{"cost":"-1","term":0,"group":"PIX","options":{},"updatedAt:null,"_id":"$WPA"} . . .]} | - |
-| /servers | get | - | GET /servers -> {"list":[1],"max":400} | - |
+| /servers | get | - | GET /servers -> {"list":[1],"rooms":[{"waiting":1,"gaming":0,"players":0}],"max":400} | - |
 | /box | get | - | GET /box -> {"bokjori":1,"boxB2":4} | Login required |
 | /dict/"word" | get | lang - ko, en | GET /dict/사과?lang=ko -> {"word":"사과","mean":" (omitted) INJEONG,INJEONG"} | - |
 | /injeong/"word" | get | theme - word theme | GET /injeong/놈놈놈?theme=MAN -> {message: "OK"} | Login required |

@@ -31,6 +31,27 @@ describe('public mode', () => {
 		assert.deepEqual(res.ports, [ stack.lobbyPort ]);
 		assert.equal(res.max, 400);
 	});
+	test('/servers counts the waiting rooms, the games and their players', async () => {
+		const browser = new Browser(stack.webUrl);
+		const rooms = (expected) => until(async () => {
+			const { rooms: [ actual ] = [] } = (await browser.get('/servers')).json();
+			return JSON.stringify(actual) == JSON.stringify(expected);
+		}, `the rooms ${JSON.stringify(expected)}`, 10000);
+		const [ host, spectator, idle ] = [ await connect(stack), await connect(stack), await connect(stack) ];
+		await rooms({ waiting: 0, gaming: 0, players: 0 });
+		await host.createRoom();
+		await idle.createRoom();
+		await rooms({ waiting: 2, gaming: 0, players: 0 });
+		// Neither the robot nor the spectator is a person playing.
+		host.room.send('invite', { target: 'AI' });
+		await host.waitFor('room', ({ room }) => room.players.length == 2);
+		host.room.send('start');
+		await host.waitFor('roundReady');
+		await spectator.enter({ id: host.roomId, spectate: true });
+		await rooms({ waiting: 1, gaming: 1, players: 1 });
+		for(const player of [ spectator, host, idle ]) await player.close();
+		await rooms({ waiting: 0, gaming: 0, players: 0 });
+	});
 	test('language scripts and the locale cookie', async () => {
 		const browser = new Browser(stack.webUrl);
 		const ko = await browser.get('/language/kkutu/ko_KR');

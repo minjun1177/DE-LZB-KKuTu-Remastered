@@ -86,6 +86,13 @@
 					)
 					.append($("<div>").addClass("server-enter").html(L['serverEnter']))
 				);
+				if(data.rooms[i]){
+					const stats = { online: v, ...data.rooms[i] };
+
+					$e.children(".server-people").append($("<div>").addClass("expl")
+						.html(L['serverStats'].replace(/\{(\w+)\}/g, (_, key) => stats[key])));
+					global.expl($e);
+				}
 				if (status != "x") $e.on('click', (e) => {
 					location.href = `/?server=${i}`;
 				}); else $e.children(".server-enter").html("-");

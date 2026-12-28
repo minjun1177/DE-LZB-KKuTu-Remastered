@@ -153,12 +153,14 @@ Server.get("/", async (req, res) => {
 
 Server.get("/servers", (req, res) => {
 	const list = [];
+	const rooms = [];
 
 	gameServers.forEach((v, i) => {
 		// list[i] = v.seek + 400; // lol
 		list[i] = v.seek;
+		rooms[i] = v.rooms;
 	});
-	res.send({ list, max: Const.KKUTU_MAX, ports: Const.MAIN_PORTS });
+	res.send({ list, rooms, max: Const.KKUTU_MAX, ports: Const.MAIN_PORTS });
 });
 
 Server.get("/legal/:page", (req, res) => {
@@ -182,7 +184,7 @@ function onDBReady(){
 		for(const server of gameServers){
 			// 연결 중(CONNECTING)인 소켓에 send하면 예외가 발생해 웹 서버가 죽는다.
 			if(server.socket && server.socket.readyState == WS.OPEN) server.send('seek');
-			else server.seek = undefined;
+			else server.seek = server.rooms = undefined;
 		}
 	}, 4000);
 	JLog.success("DB is ready.");
@@ -241,7 +243,7 @@ function GameClient(id, url){
 			socket.removeAllListeners();
 			socket.on('error', () => {});
 			if(my.socket === socket) delete my.socket;
-			my.seek = undefined;
+			my.seek = my.rooms = undefined;
 			// 게임 서버가 재시작되어도 웹 서버를 다시 켜지 않아도 되도록 다시 연결한다.
 			setTimeout(connect, GAME_RECONNECT_DELAY);
 		});
@@ -254,6 +256,7 @@ function GameClient(id, url){
 			switch(data.type){
 				case "seek":
 					my.seek = data.value;
+					my.rooms = data.rooms;
 					break;
 				case "narrate-friend":
 					for(const i in data.list){

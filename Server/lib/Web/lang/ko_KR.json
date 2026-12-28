@@ -144,6 +144,7 @@
 		"serverList": "서버 목록",
 		"serverRefresh": "서버 목록을 다시 불러옵니다.",
 		"serverWait": "잠시 기다려 주세요.",
+		"serverStats": "접속자 {online}명<br>대기 중인 방 {waiting}개<br>게임 중인 방 {gaming}개 · {players}명",
 		"server_0": "감자",
 		"server_1": "냉이",
 		"server_2": "다래",
