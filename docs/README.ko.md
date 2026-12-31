@@ -15,6 +15,9 @@ DE-LZB-KKuTu는 [쪼리핑님의 KKuTu](https://github.com/JJoriping/KKuTu)를
 |------|------|------|
 | [`ARCHITECTURE.ko.md`](./ARCHITECTURE.ko.md) | 개발자 | 프로세스 구조, 디렉토리 구성, 요청/데이터 흐름, 게임 모드 시스템, 빌드 파이프라인 |
 | [`CONFIGURATION.ko.md`](./CONFIGURATION.ko.md) | 운영자·개발자 | 모든 설정 파일(`global.json`, `auth.json`), 환경 변수, 포트 |
+| [`GAME_MODES.ko.md`](./GAME_MODES.ko.md) | 플레이어·방장·개발자 | 게임 모드 16가지: 진행 방식, 점수, 제한 시간, 방 설정, 주제, 봇 |
+| [`SPECIAL_RULES.ko.md`](./SPECIAL_RULES.ko.md) | 플레이어·방장·개발자 | 특수 규칙 23가지: 효과, 모드별 지원, 조합 결과, 단어가 거절되는 이유 |
+| [`REWARDS.ko.md`](./REWARDS.ko.md) | 플레이어·개발자 | 경험치, 핑, 레벨, 오끄감 버프, 아이템 효과, 글자 조각 |
 | [`../README.md`](../README.md) | 신규 사용자 | 원본 설치 가이드(Windows / Linux), 라이선스 |
 | [`../Server/README.md`](../Server/README.md) | 서버 관리자 | 이중 언어 운영 매뉴얼: 관리자 명령어, 관리 페이지, DB 스키마, 공개 HTTP API, 웹소켓 이벤트 |
 
@@ -46,4 +49,3 @@ KKuTu는 내부 웹소켓으로 서로 통신하는, 독립적으로 실행되�
 - **웹 서버**  — `node lib/Web/cluster.js <cpuCount>`
 
 자세한 내용은 [`ARCHITECTURE.ko.md`](./ARCHITECTURE.ko.md)를 참고하세요.
-</content>

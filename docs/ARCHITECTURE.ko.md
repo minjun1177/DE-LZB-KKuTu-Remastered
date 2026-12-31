@@ -171,7 +171,8 @@ Redis는 필수이며 연결된 뒤에 서버가 시작합니다. 연결 파라�
 
 ## 5. 게임 모드 시스템
 
-게임 모드는 두 곳에서 정의됩니다.
+모드와 특수 규칙의 내용은 [GAME_MODES.ko.md](./GAME_MODES.ko.md)와
+[SPECIAL_RULES.ko.md](./SPECIAL_RULES.ko.md)에 있습니다. 게임 모드는 두 곳에서 정의됩니다.
 
 1. **`lib/const.js` → `RULE`**: 모든 모드를 3글자 코드로 등록합니다
    (예: `KKT`, `EKT`, `KCW`, `KTY`, `HUN`, `KDA`, `KSS`, `KDG`). 각 항목은
@@ -278,4 +279,3 @@ docker compose up --build
 - `global.json`과 `auth.json`은 **커밋되지 않습니다.** 직접 생성해야 합니다
   (템플릿은 레포에 포함). [CONFIGURATION.ko.md](./CONFIGURATION.ko.md) 참고.
 - 사기 봇을 제외한 봇은 단어 테이블에 최소 `hit` 값이 있어야 정상 동작합니다.
-</content>

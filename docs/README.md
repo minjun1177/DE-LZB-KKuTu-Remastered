@@ -16,6 +16,9 @@ documents below.
 |----------|----------|----------------|
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Developers | Process model, directory layout, request/data flow, game-mode system, build pipeline |
 | [`CONFIGURATION.md`](./CONFIGURATION.md) | Operators & developers | Every config file (`global.json`, `auth.json`), env vars, ports |
+| [`GAME_MODES.md`](./GAME_MODES.md) | Players, hosts & developers | All 16 game modes: how to play, points, time limits, room settings, topics, bots |
+| [`SPECIAL_RULES.md`](./SPECIAL_RULES.md) | Players, hosts & developers | All 23 special rules: effects, which mode has which, combinations, why a word is refused |
+| [`REWARDS.md`](./REWARDS.md) | Players & developers | XP, ping, levels, the daily buff, item effects, word pieces |
 | [`../README.md`](../README.md) | New users | Original install guide (Windows / Linux), license |
 | [`../Server/README.md`](../Server/README.md) | Server admins | Bilingual ops manual: admin commands, admin page, DB schema, public HTTP API, WebSocket events |
 
@@ -47,5 +50,3 @@ Browser ──HTTP/WS──> Web server ──internal WS──> Game server(s) 
 - **Web server**  — `node lib/Web/cluster.js <cpuCount>`
 
 See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the full breakdown.
-</content>
-</invoke>

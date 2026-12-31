@@ -174,7 +174,8 @@ Key tables (full schema in `db.sql`, documented in `Server/README.md`):
 
 ## 5. Game-mode system
 
-Game modes are defined in two places:
+What each mode and special rule does is described in [GAME_MODES.md](./GAME_MODES.md) and
+[SPECIAL_RULES.md](./SPECIAL_RULES.md). Game modes are defined in two places:
 
 1. **`lib/const.js` → `RULE`** registers every mode by a 3-letter code
    (e.g. `KKT`, `EKT`, `KCW`, `KTY`, `HUN`, `KDA`, `KSS`, `KDG`). Each entry
@@ -283,4 +284,3 @@ docker compose up --build
   (templates ship in the repo). See [CONFIGURATION.md](./CONFIGURATION.md).
 - Bots other than cheat-bots require a minimum `hit` value in the word tables to
   behave normally.
-</content>

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-KKuTu is a Korean/English online word game (word chain, consonant quiz, crossword, ...), a modified fork of JJoriping's KKuTu. Plain JavaScript (ES modules, Node 24+), no TypeScript. Longer references: `docs/ARCHITECTURE.md`, `docs/CONFIGURATION.md`, `docs/DOCKER.md`, and `Server/README.md` (DB schema).
+KKuTu is a Korean/English online word game (word chain, consonant quiz, crossword, ...), a modified fork of JJoriping's KKuTu. Plain JavaScript (ES modules, Node 24+), no TypeScript. Longer references: `docs/ARCHITECTURE.md`, `docs/CONFIGURATION.md`, `docs/DOCKER.md`, and `Server/README.md` (DB schema). What players see is described in `docs/GAME_MODES.md`, `docs/SPECIAL_RULES.md` and `docs/REWARDS.md`.
 
 ## Commands
 
@@ -22,6 +22,8 @@ node --test test/e2e/rooms.test.js     # one end-to-end file
 ```
 
 `test/e2e/harness.js` copies the tree to a temporary directory with its own `global.json` and starts a temporary PostgreSQL, Redis, game and web server, so it never touches the configured database. It needs the PostgreSQL server binaries (`/usr/lib/postgresql/*/bin` or `PG_BIN_DIR`) and `redis-server`. `KKUTU_LIB_DIR=<other checkout>/Server/lib` runs the same tests against another version, which is how to check that a refactoring keeps the behavior.
+
+If the end-to-end tests time out waiting for Redis, the shell's `LC_ALL` names a locale that is not installed, and `redis-server` refuses to start. Run them with `LC_ALL=C.UTF-8`.
 
 ```bash
 cd Server                              # run the servers from here
@@ -69,6 +71,7 @@ Two independent programs share PostgreSQL, Redis, `const.js` and `sub/`:
 - **Input-converting options**: `Game/games/_input.js` holds the shared conversions, but the Morse, phonetic and most Hangul composition helpers are copied into each rule file, so a fix there usually has to be repeated.
 - **Injeong theme** (e.g. `BUS`): add the code to `KO_INJEONG` / `EN_INJEONG` in `const.js` and `theme_<code>` to both language files.
 - **Game mode**: `RULE` in `const.js`, `Game/games/<rule>.js`, `Rule` in `Game/kkutu.js`, `Web/lib/kkutu/rule_<rule>.js`, and `GAME_FILES` in `build.js`.
+- **Any mode, special rule, topic, score or reward**: `docs/GAME_MODES.md`, `docs/SPECIAL_RULES.md` and `docs/REWARDS.md` repeat the lists and numbers from the code. Update them and their `.ko.md` versions.
 - **Page layout**: desktop and mobile are separate templates (`views/kkutu.pug` and `views/m_kkutu.pug`, likewise portal and layout).
 
 ## Gotchas
