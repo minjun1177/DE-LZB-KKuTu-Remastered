@@ -53,6 +53,8 @@ test('the end of a game adds to what was bought meanwhile', async () => {
 	assert.ok(reward.money > 0);
 	await until(() => stored('host').record?.[0] == 1, 'the stored result');
 	const after = stored('host');
+	// An accepted word sometimes drops a piece with one of its letters.
+	for(const letter of [ char, '힣' ]) delete after.box[`$WPC${letter}`];
 	assert.deepEqual([ after.money, after.score, after.box, after.enhance ], [ 400 + reward.money, 150 + reward.score, { test_hat: 1 }, { test_hat: { gEXP: 0.2 } } ]);
 	assert.equal(users.host.money, after.money);
 	await host.close();
